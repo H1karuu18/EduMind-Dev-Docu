@@ -276,7 +276,7 @@ export default function HomePage({ onNavigate }: HomePageProps) {
 
         <Grid container spacing={3}>
           {SAMPLE_CLASSES.map((classItem) => (
-            <Grid item xs={12} md={6} lg={4} key={classItem.id}>
+            <Grid size={{ xs: 12, md: 6, lg: 4 }} key={classItem.id}>
               <Card className="hover:shadow-lg transition-shadow cursor-pointer">
                 <CardContent>
                   <div className="flex items-start justify-between mb-3">

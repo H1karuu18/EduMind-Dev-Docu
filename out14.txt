@@ -1,0 +1,56 @@
+﻿lock 19 refs:
+lock head:
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+overrides:
+  '@types/react': 18.3.12
+  '@types/react-dom': 18.3.1
+
+importers:
+
+  .:
+    dependencies:
+.pnpm/node_modules/@types:
+babel__core -> C:\Users\Eunice Nipas\Desktop\EduMind\EduMind-Dev-Docu\EduMind\frontend\node_modules\.pnpm\@types+babel__core@7.20.5\node_modules\@types\babel__core
+babel__generator -> C:\Users\Eunice Nipas\Desktop\EduMind\EduMind-Dev-Docu\EduMind\frontend\node_modules\.pnpm\@types+babel__generator@7.27.0\node_modules\@types\babel__generator
+babel__template -> C:\Users\Eunice Nipas\Desktop\EduMind\EduMind-Dev-Docu\EduMind\frontend\node_modules\.pnpm\@types+babel__template@7.4.4\node_modules\@types\babel__template
+babel__traverse -> C:\Users\Eunice Nipas\Desktop\EduMind\EduMind-Dev-Docu\EduMind\frontend\node_modules\.pnpm\@types+babel__traverse@7.28.0\node_modules\@types\babel__traverse
+d3-array -> C:\Users\Eunice Nipas\Desktop\EduMind\EduMind-Dev-Docu\EduMind\frontend\node_modules\.pnpm\@types+d3-array@3.2.2\node_modules\@types\d3-array
+d3-color -> C:\Users\Eunice Nipas\Desktop\EduMind\EduMind-Dev-Docu\EduMind\frontend\node_modules\.pnpm\@types+d3-color@3.1.3\node_modules\@types\d3-color
+d3-ease -> C:\Users\Eunice Nipas\Desktop\EduMind\EduMind-Dev-Docu\EduMind\frontend\node_modules\.pnpm\@types+d3-ease@3.0.2\node_modules\@types\d3-ease
+d3-interpolate -> C:\Users\Eunice Nipas\Desktop\EduMind\EduMind-Dev-Docu\EduMind\frontend\node_modules\.pnpm\@types+d3-interpolate@3.0.4\node_modules\@types\d3-interpolate
+d3-path -> C:\Users\Eunice Nipas\Desktop\EduMind\EduMind-Dev-Docu\EduMind\frontend\node_modules\.pnpm\@types+d3-path@3.1.1\node_modules\@types\d3-path
+d3-scale -> C:\Users\Eunice Nipas\Desktop\EduMind\EduMind-Dev-Docu\EduMind\frontend\node_modules\.pnpm\@types+d3-scale@4.0.9\node_modules\@types\d3-scale
+d3-shape -> C:\Users\Eunice Nipas\Desktop\EduMind\EduMind-Dev-Docu\EduMind\frontend\node_modules\.pnpm\@types+d3-shape@3.2.0\node_modules\@types\d3-shape
+d3-time -> C:\Users\Eunice Nipas\Desktop\EduMind\EduMind-Dev-Docu\EduMind\frontend\node_modules\.pnpm\@types+d3-time@3.0.4\node_modules\@types\d3-time
+d3-timer -> C:\Users\Eunice Nipas\Desktop\EduMind\EduMind-Dev-Docu\EduMind\frontend\node_modules\.pnpm\@types+d3-timer@3.0.2\node_modules\@types\d3-timer
+estree -> C:\Users\Eunice Nipas\Desktop\EduMind\EduMind-Dev-Docu\EduMind\frontend\node_modules\.pnpm\@types+estree@1.0.9\node_modules\@types\estree
+parse-json -> C:\Users\Eunice Nipas\Desktop\EduMind\EduMind-Dev-Docu\EduMind\frontend\node_modules\.pnpm\@types+parse-json@4.0.2\node_modules\@types\parse-json
+prop-types -> C:\Users\Eunice Nipas\Desktop\EduMind\EduMind-Dev-Docu\EduMind\frontend\node_modules\.pnpm\@types+prop-types@15.7.15\node_modules\@types\prop-types
+react -> C:\Users\Eunice Nipas\Desktop\EduMind\EduMind-Dev-Docu\EduMind\frontend\node_modules\.pnpm\@types+react@19.3.0\node_modules\@types\react
+react-transition-group -> C:\Users\Eunice Nipas\Desktop\EduMind\EduMind-Dev-Docu\EduMind\frontend\node_modules\.pnpm\@types+react-transition-group@4.4.12_@types+react@18.3.12\node_modules\@types\react-transition-group
+pkg json:
+{
+  "name": "edumind",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "packageManager": "pnpm@9.15.9",
+  "pnpm": {
+    "overrides": {
+      "@types/react": "18.3.12",
+      "@types/react-dom": "18.3.1"
+    }
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@emotion/react": "11.14.0",
+    "@emotion/styled": "11.14.1",

@@ -1,0 +1,5 @@
+rc: True
+robocopy exit 2
+1
+nm: True
+0

@@ -1,5 +1,5 @@
 import { Card, CardContent, CardActions, Button, Typography, Box, Chip, Alert } from '@mui/material';
-import { Clock, AlertCircle, Star, Bell, Search, Monitor } from 'lucide-react';
+import { Clock, AlertCircle, Star } from 'lucide-react';
 
 interface EnterpriseFacultyDashboardProps {
   userName: string;
@@ -27,26 +27,15 @@ const RECENT_ACTIVITY = [
 export default function EnterpriseFacultyDashboard({ userName, onNavigate }: EnterpriseFacultyDashboardProps) {
   return (
     <div className="h-full overflow-y-auto bg-[#F8F9FA]">
-      {/* Top bar */}
-      <div className="bg-white border-b border-[#E2E8F0] px-8 py-4 flex items-center justify-between sticky top-0 z-10">
-        <Typography variant="h6" sx={{ fontWeight: 700, color: '#1A202C' }}>
-          Good morning, {userName}
-        </Typography>
-        <div className="flex items-center gap-3">
-          <div className="relative flex items-center bg-[#F8F9FA] border border-[#E2E8F0] rounded-lg px-3 py-2 gap-2 w-56">
-            <Search className="w-4 h-4 text-[#718096]" />
-            <input placeholder="Search..." className="bg-transparent text-sm outline-none flex-1 placeholder-[#718096]" />
-          </div>
-          <div className="relative">
-            <Bell className="w-5 h-5 text-[#718096]" />
-            <div className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#E63946] flex items-center justify-center">
-              <Typography variant="caption" sx={{ color: 'white', fontSize: '0.55rem', fontWeight: 700 }}>2</Typography>
-            </div>
-          </div>
+      <div className="border-b border-[#E2E8F0] bg-white px-4 py-4 sm:px-8">
+        <div className="mx-auto max-w-7xl">
+          <Typography variant="h6" sx={{ fontWeight: 700, color: '#1A202C' }}>
+            Good morning, {userName}
+          </Typography>
         </div>
       </div>
 
-      <div className="max-w-6xl mx-auto px-8 py-6">
+      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-8">
         {/* Alert banner */}
         <Alert severity="warning" sx={{ borderRadius: '8px', mb: 4 }}>
           <strong>2 syllabi require your peer review</strong> — due in 3 days.{' '}
@@ -54,12 +43,11 @@ export default function EnterpriseFacultyDashboard({ userName, onNavigate }: Ent
         </Alert>
 
         {/* Summary Cards */}
-        <div className="grid grid-cols-4 gap-4 mb-8">
+        <div className="grid grid-cols-1 gap-4 mb-8 sm:grid-cols-3">
           {[
             { label: 'Pending Peer Reviews', value: 2, color: '#D69E2E', icon: AlertCircle, action: () => onNavigate('peer-review') },
             { label: 'Syllabi Approved', value: 1, color: '#38A169', icon: Star, action: () => onNavigate('my-syllabi') },
             { label: 'Syllabi Pending', value: 2, color: '#2B6CB0', icon: Clock, action: () => onNavigate('my-syllabi') },
-            { label: 'Cross-Section Alert', value: 1, color: '#E63946', icon: Monitor, action: () => onNavigate('cross-section') },
           ].map(card => {
             const Icon = card.icon;
             return (
@@ -102,7 +90,7 @@ export default function EnterpriseFacultyDashboard({ userName, onNavigate }: Ent
             Submit New Syllabus
           </Button>
         </div>
-        <div className="grid grid-cols-2 gap-4 mb-8">
+        <div className="grid grid-cols-1 gap-4 mb-8 md:grid-cols-2">
           {SUBJECTS.map(sub => (
             <Card key={sub.code} sx={{ borderRadius: '8px', border: '1px solid #E2E8F0', boxShadow: 'none' }}>
               <CardContent className="pb-2">

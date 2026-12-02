@@ -18,7 +18,9 @@ import CurriculumRoadmap from "./components/CurriculumRoadmap";
 import AIKnowledgeSession from "./components/AIKnowledgeSession";
 import CommitLog from "./components/CommitLog";
 import CollaborationsPage from "./components/CollaborationsPage";
-import Sidebar from "./components/Sidebar";
+import TopNavigation from "./components/TopNavigation";
+import HelpButton from "./components/HelpButton";
+import PageFooter from "./components/PageFooter";
 import EnterpriseFacultyDashboard from "./components/EnterpriseFacultyDashboard";
 import SyllabusSubmission from "./components/SyllabusSubmission";
 import PeerReviewScreen from "./components/PeerReviewScreen";
@@ -80,6 +82,12 @@ function AppShell() {
   const [individualPlan] = useState<IndividualPlan>("free");
   const [currentPage, setCurrentPage] = useState("dashboard");
   const currentUserId = useRef<string | null>(null);
+  // Keep the latest router values in refs so the auth subscription is created
+  // once instead of being torn down and re-run on every navigation.
+  const pathnameRef = useRef(location.pathname);
+  const navigateRef = useRef(navigate);
+  pathnameRef.current = location.pathname;
+  navigateRef.current = navigate;
 
   const isAuthenticated = Boolean(session || demoProfile);
   const intendedDestination =
@@ -183,8 +191,8 @@ function AppShell() {
             setProfile(nextProfile);
             setCurrentPage("dashboard");
             setLoading(false);
-            if (location.pathname === "/login" || location.pathname === "/signup") {
-              navigate("/dashboard", { replace: true });
+            if (pathnameRef.current === "/login" || pathnameRef.current === "/signup") {
+              navigateRef.current("/dashboard", { replace: true });
             }
           })
           .catch((error: unknown) => {
@@ -222,7 +230,7 @@ function AppShell() {
       mounted = false;
       unsubscribe();
     };
-  }, [location.pathname, navigate]);
+  }, []);
 
   const handleSignIn = async (provider: "google" | "azure") => {
     if (!hasSupabaseConfig()) {
@@ -551,15 +559,17 @@ function AppShell() {
     };
 
     return (
-      <div className="size-full flex">
-        <Sidebar
+      <div className="min-h-screen bg-[#F8F9FA]">
+        <TopNavigation
           currentPage={currentPage}
           onNavigate={setCurrentPage}
           userRole={enterpriseRole}
           userName={userName}
           onLogout={handleLogout}
         />
-        <div className="flex-1 overflow-hidden">{renderEnterprisePage()}</div>
+        <main className="min-h-screen pt-16 pb-10">{renderEnterprisePage()}</main>
+        <HelpButton />
+        <PageFooter />
       </div>
     );
   };

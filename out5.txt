@@ -1,0 +1,10 @@
+﻿Found Node.js (LTS) [OpenJS.NodeJS.LTS] Version 26.14.0
+This application is licensed to you by its owner.
+Microsoft is not responsible for, nor does it grant any licenses to, third-party packages.
+Downloading https://nodejs.org/dist/v26.14.0/node-v26.14.0-x64.msi
+Successfully verified installer hash
+Starting package install...
+The installer will request to run as administrator. Expect a prompt.
+Successfully installed
+EXIT 0
+DONE
