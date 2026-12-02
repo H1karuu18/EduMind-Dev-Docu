@@ -1,0 +1,26 @@
+﻿Lockfile is up to date, resolution step is skipped
+Progress: resolved 1, reused 0, downloaded 0, added 0
+Packages: +301
+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+Progress: resolved 301, reused 230, downloaded 0, added 0
+Progress: resolved 301, reused 300, downloaded 0, added 47
+Progress: resolved 301, reused 301, downloaded 0, added 47
+Progress: resolved 301, reused 301, downloaded 0, added 48
+Progress: resolved 301, reused 301, downloaded 0, added 48, done
+ΓÇëENOENTΓÇë ENOENT: no such file or directory, open 'C:\Users\Eunice Nipas\Desktop\EduMind\EduMind-Dev-Docu\EduMind\frontend\node_modules\.pnpm\@babel+parser@7.29.9\node_modules\@babel\parser\package.json'
+
+pnpm: ENOENT: no such file or directory, open 'C:\Users\Eunice Nipas\Desktop\EduMind\EduMind-Dev-Docu\EduMind\frontend\node_modules\.pnpm\@babel+parser@7.29.9\node_modules\@babel\parser\package.json'
+INSTALL EXIT -4058
+node.exe : 'tsc' is not recognized as an internal or external command,
+At C:\Users\Eunice Nipas\AppData\Roaming\npm\pnpm.ps1:24 char:5
++     & "node$exe"  "$basedir/node_modules/pnpm/bin/pnpm.cjs" $args
++     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ('tsc' is not re...ternal command,:String) [], RemoteEx 
+   ception
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+operable program or batch file.
+undefined
+ΓÇëERR_PNPM_RECURSIVE_EXEC_FIRST_FAILΓÇë Command "tsc" not found
+TSC EXIT 1
+DONE

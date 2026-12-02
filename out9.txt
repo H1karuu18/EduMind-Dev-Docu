@@ -1,0 +1,24 @@
+﻿Progress: resolved 0, reused 1, downloaded 0, added 0
+ΓÇëWARNΓÇë deprecated recharts@2.15.2: 1.x and 2.x branches are no longer active. Bump to Recharts v3 to receive latest features and bugfixes. See https://github.com/recharts/recharts/wiki/3.0-migration-guide
+Progress: resolved 64, reused 60, downloaded 2, added 0
+Progress: resolved 65, reused 61, downloaded 3, added 0
+Progress: resolved 65, reused 61, downloaded 4, added 0
+Progress: resolved 65, reused 62, downloaded 4, added 0
+Progress: resolved 311, reused 286, downloaded 5, added 0
+Packages: +80 -2
+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++--
+Progress: resolved 371, reused 296, downloaded 5, added 34
+Progress: resolved 371, reused 296, downloaded 5, added 78
+Progress: resolved 371, reused 296, downloaded 5, added 79
+Progress: resolved 371, reused 296, downloaded 5, added 80
+Progress: resolved 371, reused 296, downloaded 5, added 80, done
+
+devDependencies:
++ @types/node 22.15.3 (26.6.11 is available)
++ @types/react 18.3.12 (19.3.3 is available)
++ @types/react-dom 18.3.1 (19.3.0 is available)
++ typescript 5.8.3 (7.0.2 is available)
+
+Done in 42s using pnpm v9.15.9
+EXIT 0
+DONE

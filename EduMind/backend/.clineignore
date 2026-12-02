@@ -1,0 +1,13 @@
+node_modules/
+pnpm-lock.yaml
+package-lock.json
+yarn.lock
+dist/
+build/
+.vite/
+.git/
+.log
+.png
+.jpg
+.jpeg
+*.svg

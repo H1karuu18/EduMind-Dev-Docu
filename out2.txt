@@ -1,0 +1,28 @@
+﻿node : The term 'node' is not recognized as the name of a cmdlet, function, script file, or 
+operable program. Check the spelling of the name, or if a path was included, verify that the path 
+is correct and try again.
+At line:1 char:119
++ ... t2.txt'; Set-Location 'EduMind\frontend'; & { 'node ' + (node -v); 'p ...
++                                                              ~~~~
+    + CategoryInfo          : ObjectNotFound: (node:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+ 
+pnpm : The term 'pnpm' is not recognized as the name of a cmdlet, function, script file, or 
+operable program. Check the spelling of the name, or if a path was included, verify that the path 
+is correct and try again.
+At line:1 char:140
++ ...  'EduMind\frontend'; & { 'node ' + (node -v); 'pnpm ' + (pnpm -v); pn ...
++                                                              ~~~~
+    + CategoryInfo          : ObjectNotFound: (pnpm:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+ 
+pnpm : The term 'pnpm' is not recognized as the name of a cmdlet, function, script file, or 
+operable program. Check the spelling of the name, or if a path was included, verify that the path 
+is correct and try again.
+At line:1 char:150
++ ... frontend'; & { 'node ' + (node -v); 'pnpm ' + (pnpm -v); pnpm install ...
++                                                              ~~~~
+    + CategoryInfo          : ObjectNotFound: (pnpm:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+ 
+EXIT 
