@@ -19,7 +19,6 @@ const FACULTY_NAV: NavItem[] = [
   { id: 'roadmap', label: 'Curriculum Roadmap', icon: Map },
   { id: 'ai-session', label: 'AI Knowledge Sessions', icon: Bot },
   { id: 'activity-bank', label: 'Activity Bank', icon: BookOpen },
-  { id: 'ppt-bank', label: 'PPT Bank', icon: FolderOpen },
   { id: 'commit-log', label: 'Commit Log', icon: GitBranch },
   { id: 'collaboration', label: 'Collaboration Space', icon: CheckSquare },
   { id: 'cross-section', label: 'Cross-Section Monitor', icon: Monitor },

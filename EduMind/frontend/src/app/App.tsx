@@ -94,6 +94,11 @@ function AppShell() {
   pathnameRef.current = location.pathname;
   navigateRef.current = navigate;
 
+  const navigateToPage = (page: string) => {
+    setCurrentPage(page);
+    navigate("/dashboard");
+  };
+
   const isAuthenticated = Boolean(session || demoProfile);
   const intendedDestination =
     (location.state as { from?: string } | null)?.from ?? "/dashboard";
@@ -591,7 +596,6 @@ function AppShell() {
         case "ai-session":
           return <AIKnowledgeSession />;
         case "activity-bank":
-        case "ppt-bank":
           return <ActivityBank />;
         case "version-history":
           return <VersionHistory />;
@@ -601,7 +605,7 @@ function AppShell() {
         case "collaboration":
           return <CollaborationsPage />;
         default:
-          return <EnterpriseFacultyDashboard userName={userName} onNavigate={setCurrentPage} />;
+          return <EnterpriseFacultyDashboard userName={userName} onNavigate={navigateToPage} />;
       }
     };
 
@@ -609,7 +613,7 @@ function AppShell() {
       <div className="min-h-screen bg-[#F8F9FA]">
         <TopNavigation
           currentPage={currentPage}
-          onNavigate={setCurrentPage}
+          onNavigate={navigateToPage}
           userRole={enterpriseRole}
           userName={userName}
           onLogout={handleLogout}

@@ -21,6 +21,26 @@ interface TopNavigationProps {
   onLogout: () => void;
 }
 
+const notifications = [
+  {
+    id: "peer-review",
+    title: "Peer review due",
+    message: "2 syllabi require your review",
+    target: { page: "peer-review" },
+  },
+];
+
+const notificationPages = new Set([
+  "dashboard",
+  "peer-review",
+  "my-syllabi",
+  "submit-syllabus",
+  "collaboration",
+  "collaborations",
+  "lesson-plans",
+  "activity-bank",
+]);
+
 function initialsFor(name: string) {
   return name
     .split(" ")
@@ -40,6 +60,7 @@ export default function TopNavigation({
 }: TopNavigationProps) {
   const [openMenu, setOpenMenu] = useState<"nav" | "notifications" | "settings" | "profile" | null>(null);
   const [search, setSearch] = useState("");
+  const [unreadNotifications, setUnreadNotifications] = useState(true);
   const shellRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -66,6 +87,16 @@ export default function TopNavigation({
   const navigateFromMenu = (item: NavItem) => {
     onNavigate(item.id);
     setOpenMenu(null);
+  };
+
+  const openNotification = (target?: { page?: string }) => {
+    const page =
+      target?.page && notificationPages.has(target.page)
+        ? target.page
+        : "dashboard";
+    setUnreadNotifications(false);
+    setOpenMenu(null);
+    onNavigate(page);
   };
 
   const roleLabel =
@@ -111,7 +142,7 @@ export default function TopNavigation({
             open={openMenu === "notifications"}
             onClick={() => toggleMenu("notifications")}
             icon={Bell}
-            badge={2}
+            badge={unreadNotifications ? 2 : undefined}
           />
           <TopIcon
             label="Settings"
@@ -166,11 +197,20 @@ export default function TopNavigation({
       )}
 
       {openMenu === "notifications" && (
-        <PopoverPanel title="Notifications" className="right-28 sm:right-32">
-          <button type="button" className="w-full px-4 py-3 text-left text-sm hover:bg-[#F1F5F9]">
-            <strong>Peer review due</strong>
-            <span className="mt-1 block text-xs text-[#718096]">2 syllabi require your review</span>
-          </button>
+        <PopoverPanel title="Notifications" className="right-28 text-[#1A202C] sm:right-32">
+          {notifications.map((notification) => (
+            <button
+              key={notification.id}
+              type="button"
+              onClick={() => openNotification(notification.target)}
+              className={`w-full cursor-pointer px-4 py-3 text-left text-sm text-[#1A202C] transition-colors ${
+                unreadNotifications ? "bg-[#EBF4FF]" : "bg-white"
+              } hover:bg-[#DCE6F5] focus-visible:bg-[#DCE6F5] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#1E3A5F]`}
+            >
+              <strong className="text-[#1E3A5F]">{notification.title}</strong>
+              <span className="mt-1 block text-xs text-[#4A5568]">{notification.message}</span>
+            </button>
+          ))}
         </PopoverPanel>
       )}
 
