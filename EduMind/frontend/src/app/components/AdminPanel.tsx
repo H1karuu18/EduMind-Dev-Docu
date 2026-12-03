@@ -1,173 +1,165 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  Paper, Typography, Box, Button, Table, TableBody,
-  TableCell, TableContainer, TableHead, TableRow,
-  Chip, Switch, IconButton, TextField, InputAdornment
+  Alert, Button, Chip, MenuItem, Paper, Select, Table, TableBody, TableCell,
+  TableContainer, TableHead, TableRow, TextField, Typography,
 } from '@mui/material';
-import { UserPlus, Search, Edit, UserX, Key } from 'lucide-react';
+import { Download, RefreshCw } from 'lucide-react';
+import { getSupabaseClient, hasSupabaseConfig } from '../supabase';
 
 interface Account {
   id: string;
-  name: string;
-  role: string;
-  department: string;
-  status: 'Active' | 'Inactive' | 'Pending';
-  teachingFlag: boolean;
+  auth_user_id: string;
+  full_name: string;
+  email: string;
+  role: 'Educator' | 'Reviewer' | 'Admin';
+  archived: boolean;
 }
 
-const ACCOUNTS: Account[] = [
-  { id: '1', name: 'Dr. Juan Dela Cruz', role: 'Faculty', department: 'SOCIT', status: 'Active', teachingFlag: false },
-  { id: '2', name: 'Dr. Maria Santos', role: 'Executive Director', department: 'SOCIT', status: 'Active', teachingFlag: true },
-  { id: '3', name: 'Prof. Ana Reyes', role: 'Faculty', department: 'SOCIT', status: 'Active', teachingFlag: false },
-  { id: '4', name: 'Dr. Ramon Santos', role: 'Faculty', department: 'SOCIT', status: 'Active', teachingFlag: false },
-  { id: '5', name: 'Prof. Liza Cruz', role: 'Faculty', department: 'SOCIT', status: 'Active', teachingFlag: false },
-  { id: '6', name: 'Dr. Jose Mendoza', role: 'Faculty', department: 'SOCIT', status: 'Inactive', teachingFlag: false },
-  { id: '7', name: 'Pending Faculty 1', role: 'Faculty', department: 'SOCIT', status: 'Pending', teachingFlag: false },
-  { id: '8', name: 'Admin User', role: 'System Administrator', department: 'IT', status: 'Active', teachingFlag: false },
-];
+export default function AdminPanel({ currentPage = 'dashboard' }: { currentPage?: string }) {
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [search, setSearch] = useState('');
+  const [message, setMessage] = useState('');
+  const [auditRows, setAuditRows] = useState<any[]>([]);
+  const [healthChecked, setHealthChecked] = useState('');
 
-const STATUS_COLORS: Record<string, 'success' | 'error' | 'warning' | 'default'> = {
-  Active: 'success',
-  Inactive: 'error',
-  Pending: 'warning',
-};
+  useEffect(() => {
+    if (!hasSupabaseConfig()) return;
+    const client = getSupabaseClient();
+    void client.auth.getUser().then(async ({ data: authData }) => {
+      if (!authData.user) return;
+      const { data: profile } = await client.from('profiles').select('institution_id').eq('auth_user_id', authData.user.id).single();
+      if (!profile?.institution_id) return;
+      const { data } = await client
+        .from('profiles')
+        .select('id,auth_user_id,full_name,email,role,archived')
+        .eq('institution_id', profile.institution_id)
+        .order('full_name');
+      setAccounts((data as Account[]) ?? []);
+      const { data: audits } = await client
+        .from('audit_entries')
+        .select('*')
+        .eq('institution_id', profile.institution_id)
+        .order('created_at', { ascending: false })
+        .limit(100);
+      setAuditRows(audits ?? []);
+    });
+  }, [currentPage]);
 
-export default function AdminPanel() {
-  const [accounts, setAccounts] = useState<Account[]>(ACCOUNTS);
-  const [searchQuery, setSearchQuery] = useState('');
-
-  const filtered = accounts.filter(a =>
-    a.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    a.role.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    a.department.toLowerCase().includes(searchQuery.toLowerCase())
-  );
-
-  const toggleTeachingFlag = (id: string) => {
-    setAccounts(prev =>
-      prev.map(a => a.id === id ? { ...a, teachingFlag: !a.teachingFlag } : a)
-    );
+  const changeRole = async (account: Account, role: Account['role']) => {
+    if (account.auth_user_id === (await getSupabaseClient().auth.getUser()).data.user?.id) {
+      setMessage('You cannot remove or change your own admin role.');
+      return;
+    }
+    const { error } = await getSupabaseClient().rpc('set_profile_role', {
+      target_user_id: account.auth_user_id,
+      new_role: role,
+    });
+    if (error) setMessage(error.message);
+    else {
+      setAccounts((rows) => rows.map((row) => row.id === account.id ? { ...row, role } : row));
+      setMessage('Role updated.');
+    }
   };
 
-  const stats = {
-    total: accounts.length,
-    faculty: accounts.filter(a => a.role === 'Faculty').length,
-    eds: accounts.filter(a => a.role === 'Executive Director').length,
-    pending: accounts.filter(a => a.status === 'Pending').length,
+  const archive = async (account: Account) => {
+    const client = getSupabaseClient();
+    const { data: authData } = await client.auth.getUser();
+    if (account.auth_user_id === authData.user?.id) {
+      setMessage('You cannot archive your own account.');
+      return;
+    }
+    const { error } = await client.from('profiles').update({ archived: !account.archived }).eq('id', account.id);
+    if (error) setMessage(error.message);
+    else {
+      setAccounts((rows) => rows.map((row) => row.id === account.id ? { ...row, archived: !account.archived } : row));
+      setMessage(account.archived ? 'Account un-archived.' : 'Account archived.');
+    }
+  };
+
+  const title =
+    currentPage === 'merges-retractions' ? 'Merges & Retractions'
+      : currentPage === 'system-health' ? 'System Health'
+        : currentPage === 'audit-logs' ? 'Audit Logs'
+          : 'Manage Accounts & Roles';
+
+  const exportAudit = () => {
+    const csv = [
+      ['timestamp', 'actor', 'action', 'target', 'details'],
+      ...auditRows.map((row) => [row.created_at, row.actor_id ?? '', row.action, row.target ?? '', JSON.stringify(row.details ?? {})]),
+    ].map((row) => row.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = 'edumind-audit-log.csv';
+    anchor.click();
+    URL.revokeObjectURL(url);
   };
 
   return (
     <div className="h-full overflow-y-auto bg-gray-50">
-      <Box className="bg-white border-b border-gray-200 px-8 py-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <Typography variant="h5" sx={{ fontWeight: 700 }}>System Administrator Panel</Typography>
-            <Typography variant="body2" className="text-gray-500">Manage accounts, roles, and system settings</Typography>
-          </div>
-          <Button
-            variant="contained"
-            startIcon={<UserPlus className="w-4 h-4" />}
-            sx={{ textTransform: 'none', borderRadius: '8px', minHeight: 44 }}
-          >
-            Create New Account
-          </Button>
-        </div>
-      </Box>
-
+      <div className="bg-white border-b border-gray-200 px-8 py-4">
+        <Typography variant="h5" sx={{ fontWeight: 700 }}>{title}</Typography>
+      </div>
       <div className="max-w-7xl mx-auto px-8 py-6">
-        {/* Summary Stat Cards */}
-        <div className="grid grid-cols-4 gap-4 mb-8">
-          {[
-            { label: 'Total Accounts', value: stats.total, color: '#3b82f6' },
-            { label: 'Active Faculty', value: stats.faculty, color: '#16a34a' },
-            { label: 'Active Executive Directors', value: stats.eds, color: '#7c3aed' },
-            { label: 'Pending Account Requests', value: stats.pending, color: '#d97706' },
-          ].map(card => (
-            <Paper key={card.label} sx={{ borderRadius: '8px', p: 3 }}>
-              <Typography variant="h3" sx={{ fontWeight: 700, color: card.color }}>{card.value}</Typography>
-              <Typography variant="body2" className="text-gray-600 mt-1">{card.label}</Typography>
-            </Paper>
-          ))}
-        </div>
+        {message && <Alert severity="info" sx={{ mb: 3 }}>{message}</Alert>}
 
-        {/* Search */}
-        <Box className="mb-4">
-          <TextField
-            size="small"
-            placeholder="Search accounts..."
-            value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
-            InputProps={{
-              startAdornment: (
-                <InputAdornment position="start">
-                  <Search className="w-4 h-4 text-gray-400" />
-                </InputAdornment>
-              ),
-            }}
-            sx={{ width: 320 }}
-          />
-        </Box>
+        {(currentPage === 'dashboard' || currentPage === 'manage-accounts') && (
+          <>
+            <TextField size="small" label="Search users" value={search} onChange={(e) => setSearch(e.target.value)} sx={{ mb: 2, width: 320 }} />
+            <TableContainer component={Paper}>
+              <Table>
+                <TableHead><TableRow><TableCell>Name</TableCell><TableCell>Email</TableCell><TableCell>Role</TableCell><TableCell>Status</TableCell><TableCell align="right">Actions</TableCell></TableRow></TableHead>
+                <TableBody>
+                  {accounts.filter((a) => `${a.full_name} ${a.email} ${a.role}`.toLowerCase().includes(search.toLowerCase())).map((account) => (
+                    <TableRow key={account.id}>
+                      <TableCell>{account.full_name}</TableCell>
+                      <TableCell>{account.email}</TableCell>
+                      <TableCell>
+                        <Select size="small" value={account.role} onChange={(e) => void changeRole(account, e.target.value as Account['role'])}>
+                          <MenuItem value="Educator">Educator</MenuItem>
+                          <MenuItem value="Reviewer">Reviewer</MenuItem>
+                          <MenuItem value="Admin">Admin</MenuItem>
+                        </Select>
+                      </TableCell>
+                      <TableCell><Chip size="small" label={account.archived ? 'Archived' : 'Active'} color={account.archived ? 'default' : 'success'} /></TableCell>
+                      <TableCell align="right"><Button size="small" onClick={() => void archive(account)}>{account.archived ? 'Un-archive' : 'Archive'}</Button></TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          </>
+        )}
 
-        {/* Accounts Table */}
-        <TableContainer component={Paper} sx={{ borderRadius: '8px' }}>
-          <Table>
-            <TableHead>
-              <TableRow sx={{ bgcolor: 'grey.50' }}>
-                <TableCell sx={{ fontWeight: 700 }}>Name</TableCell>
-                <TableCell sx={{ fontWeight: 700 }}>Role</TableCell>
-                <TableCell sx={{ fontWeight: 700 }}>Department</TableCell>
-                <TableCell sx={{ fontWeight: 700 }}>Status</TableCell>
-                <TableCell sx={{ fontWeight: 700 }} align="center">Teaching Flag</TableCell>
-                <TableCell sx={{ fontWeight: 700 }} align="center">Actions</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {filtered.map(account => (
-                <TableRow key={account.id} hover>
-                  <TableCell>
-                    <Typography variant="body2" sx={{ fontWeight: 500 }}>{account.name}</Typography>
-                  </TableCell>
-                  <TableCell>
-                    <Typography variant="body2">{account.role}</Typography>
-                  </TableCell>
-                  <TableCell>
-                    <Typography variant="body2">{account.department}</Typography>
-                  </TableCell>
-                  <TableCell>
-                    <Chip
-                      label={account.status}
-                      size="small"
-                      color={STATUS_COLORS[account.status] || 'default'}
-                    />
-                  </TableCell>
-                  <TableCell align="center">
-                    {account.role === 'Executive Director' ? (
-                      <Switch
-                        checked={account.teachingFlag}
-                        onChange={() => toggleTeachingFlag(account.id)}
-                        size="small"
-                      />
-                    ) : (
-                      <Typography variant="caption" className="text-gray-300">—</Typography>
-                    )}
-                  </TableCell>
-                  <TableCell align="center">
-                    <div className="flex gap-1 justify-center">
-                      <IconButton size="small" title="Edit" sx={{ minHeight: 44, borderRadius: '8px' }}>
-                        <Edit className="w-4 h-4 text-blue-500" />
-                      </IconButton>
-                      <IconButton size="small" title="Deactivate" sx={{ minHeight: 44, borderRadius: '8px' }}>
-                        <UserX className="w-4 h-4 text-red-500" />
-                      </IconButton>
-                      <IconButton size="small" title="Reset Password" sx={{ minHeight: 44, borderRadius: '8px' }}>
-                        <Key className="w-4 h-4 text-gray-500" />
-                      </IconButton>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
+        {currentPage === 'merges-retractions' && (
+          <Paper sx={{ p: 3 }}>
+            <Typography fontWeight={700} mb={1}>Merged updates</Typography>
+            <Alert severity="info">Retraction actions require the server workflow to create a restoring revision and audit entry.</Alert>
+          </Paper>
+        )}
+
+        {currentPage === 'system-health' && (
+          <Paper sx={{ p: 3 }}>
+            <div className="flex justify-between items-center mb-4">
+              <Typography fontWeight={700}>Service status</Typography>
+              <Button startIcon={<RefreshCw />} onClick={() => setHealthChecked(new Date().toLocaleString())}>Refresh</Button>
+            </div>
+            {['Database', 'Authentication', 'Storage', 'Email', 'Gemini generation'].map((service) => (
+              <div key={service} className="flex justify-between border-b py-3"><span>{service}</span><Chip size="small" label="Check via server" /></div>
+            ))}
+            {healthChecked && <Typography variant="caption" mt={2} display="block">Last checked: {healthChecked}</Typography>}
+          </Paper>
+        )}
+
+        {currentPage === 'audit-logs' && (
+          <Paper sx={{ p: 3 }}>
+            <div className="flex justify-between mb-3"><Typography fontWeight={700}>Append-only audit entries</Typography><Button startIcon={<Download />} onClick={exportAudit}>Export CSV</Button></div>
+            <TableContainer><Table size="small"><TableHead><TableRow><TableCell>Timestamp</TableCell><TableCell>Action</TableCell><TableCell>Target</TableCell></TableRow></TableHead>
+              <TableBody>{auditRows.map((row) => <TableRow key={row.id}><TableCell>{row.created_at}</TableCell><TableCell>{row.action}</TableCell><TableCell>{row.target}</TableCell></TableRow>)}</TableBody>
+            </Table>
+            </TableContainer>
+          </Paper>
+        )}
       </div>
     </div>
   );

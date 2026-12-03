@@ -135,12 +135,17 @@ export default function PublicLogin({
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[#1E3A5F] via-[#1a3357] to-[#0f2040] px-4">
       <div className="w-full max-w-md">
         <div className="flex justify-center mb-8">
-          <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onNavigate?.('/')}
+            className="flex items-center gap-2"
+            aria-label="Back to EduMind home"
+          >
             <div className="w-10 h-10 rounded-xl bg-[#E63946] flex items-center justify-center">
               <BookOpen className="w-5 h-5 text-white" />
             </div>
             <Typography variant="h5" sx={{ fontWeight: 800, color: 'white' }}>EduMind</Typography>
-          </div>
+          </button>
         </div>
 
         <div className="bg-white rounded-2xl shadow-2xl overflow-hidden">
@@ -406,6 +411,14 @@ export default function PublicLogin({
                 </Typography>
               </>
             )}
+            <Button
+              fullWidth
+              variant="text"
+              onClick={() => onNavigate?.('/')}
+              sx={{ mt: 1, textTransform: 'none', color: '#1E3A5F' }}
+            >
+              Back to home
+            </Button>
           </div>
         </div>
       </div>

@@ -8,7 +8,7 @@ import {
   useLocation,
   useNavigate,
 } from "react-router";
-import { Alert, Button, TextField, Typography } from "@mui/material";
+import { Alert, Box, Button, TextField, Typography } from "@mui/material";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import LandingPage from "./components/LandingPage";
 import PublicLogin from "./components/PublicLogin";
@@ -33,6 +33,7 @@ import EDDashboard from "./components/EDDashboard";
 import SyllabusApprovalED from "./components/SyllabusApprovalED";
 import AnalyticsDashboard from "./components/AnalyticsDashboard";
 import AISubjectSession from "./components/AISubjectSession";
+import SyllabusGenerationPage from "./components/SyllabusGenerationPage";
 import { getSupabaseClient, hasSupabaseConfig } from "./supabase";
 import { authenticateLocalDemo } from "./demoAuth";
 
@@ -49,6 +50,9 @@ const SYLLABUS_PAGE_ROUTES: Record<string, string> = {
   "activity-bank": "/syllabi/activity-bank",
   "ai-session": "/syllabi/ai-sessions",
   collaboration: "/syllabi/collaboration",
+  "syllabus-generation": "/syllabi/generate",
+  "shared-with-me": "/syllabi/shared",
+  "notifications": "/notifications",
 };
 
 const SYLLABUS_ROUTE_PAGES: Record<string, string> = Object.fromEntries(
@@ -59,7 +63,7 @@ interface UserProfile {
   auth_user_id: string;
   full_name: string;
   username?: string;
-  role: "Educator" | "Collaborator" | "Reviewer" | "Admin";
+  role: "Educator" | "Reviewer" | "Admin";
 }
 
 function getErrorMessage(error: unknown): string {
@@ -537,6 +541,7 @@ function AppShell() {
     try {
       const { error } = await getSupabaseClient().auth.updateUser({ password });
       if (error) throw error;
+      await getSupabaseClient().auth.signOut();
       setAuthMessage("Your password was updated successfully.");
       navigate("/login", { replace: true });
     } catch (error) {
@@ -585,7 +590,7 @@ function AppShell() {
           : "faculty";
 
     const renderEnterprisePage = () => {
-      if (enterpriseRole === "admin") return <AdminPanel />;
+      if (enterpriseRole === "admin") return <AdminPanel currentPage={currentPage} />;
 
       if (enterpriseRole === "executive_director") {
         switch (currentPage) {
@@ -599,6 +604,14 @@ function AppShell() {
             return <CrossSectionMonitor />;
           case "analytics":
             return <AnalyticsDashboard />;
+          case "syllabus-generation":
+            return <SyllabusGenerationPage />;
+          case "review-queue":
+            return <PeerReviewScreen />;
+          case "shared-with-me":
+            return <CollaborationsPage />;
+          case "notifications":
+            return <EnterpriseFacultyDashboard userName={userName} onNavigate={navigateToPage} />;
           case "repository":
             return <ActivityBank />;
           case "ai-session":
@@ -609,6 +622,12 @@ function AppShell() {
       }
 
       switch (currentPage) {
+        case "syllabus-generation":
+          return <SyllabusGenerationPage />;
+        case "shared-with-me":
+          return <CollaborationsPage />;
+        case "notifications":
+          return <EnterpriseFacultyDashboard userName={userName} onNavigate={navigateToPage} />;
         case "my-workspace":
           return (
             <IndividualDashboard
@@ -737,17 +756,14 @@ function AppShell() {
       <Route
         path="/reset-password"
         element={
-          isAuthenticated ? (
-            <Navigate to="/dashboard" replace />
-          ) : (
-            <ResetPasswordPage
-              error={authError}
-              message={authMessage}
-              loading={authLoading}
-              onUpdatePassword={handlePasswordUpdate}
-              onNavigate={navigate}
-            />
-          )
+          <ResetPasswordPage
+            error={authError}
+            message={authMessage}
+            loading={authLoading}
+            onUpdatePassword={handlePasswordUpdate}
+            onNavigate={navigate}
+            onResetRequest={handlePasswordResetRequest}
+          />
         }
       />
       <Route
@@ -871,6 +887,7 @@ function PasswordRecoveryPage({
 
 interface ResetPasswordPageProps {
   onUpdatePassword: (password: string, confirmPassword: string) => void;
+  onResetRequest: (email: string) => void;
   onNavigate: (path: string) => void;
   error: string;
   message?: string;
@@ -879,6 +896,7 @@ interface ResetPasswordPageProps {
 
 function ResetPasswordPage({
   onUpdatePassword,
+  onResetRequest,
   onNavigate,
   error,
   message,
@@ -886,6 +904,34 @@ function ResetPasswordPage({
 }: ResetPasswordPageProps) {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [recoveryEmail, setRecoveryEmail] = useState("");
+  const [linkError, setLinkError] = useState("");
+
+  useEffect(() => {
+    if (!hasSupabaseConfig()) return;
+    const client = getSupabaseClient();
+    const params = new URLSearchParams(window.location.search);
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    const tokenHash = params.get("token_hash");
+    const type = params.get("type");
+
+    if (hashParams.get("error_code") || hashParams.get("error")) {
+      setLinkError("This link has expired or was already used");
+      return;
+    }
+
+    if (tokenHash && type === "recovery") {
+      void client.auth.verifyOtp({ token_hash: tokenHash, type: "recovery" })
+        .then(({ error: verifyError }) => {
+          if (verifyError) setLinkError("This link has expired or was already used");
+        });
+    }
+
+    const { data } = client.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY") setLinkError("");
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center px-4">
@@ -912,10 +958,31 @@ function ResetPasswordPage({
           Choose a strong password to secure your account.
         </Typography>
 
-        {error && (
+        {(linkError || error) && (
           <Alert severity="error" sx={{ mb: 2, borderRadius: "8px" }}>
-            {error}
+            {linkError || error}
           </Alert>
+        )}
+        {linkError && (
+          <Box sx={{ mb: 2 }}>
+            <TextField
+              fullWidth
+              label="Email address"
+              type="email"
+              value={recoveryEmail}
+              onChange={(event) => setRecoveryEmail(event.target.value)}
+              sx={{ mb: 1 }}
+            />
+            <Button
+              fullWidth
+              variant="outlined"
+              onClick={() => onResetRequest(recoveryEmail)}
+              disabled={!recoveryEmail.trim()}
+              sx={{ textTransform: "none" }}
+            >
+              Send a new reset email
+            </Button>
+          </Box>
         )}
         {message && (
           <Alert severity="success" sx={{ mb: 2, borderRadius: "8px" }}>

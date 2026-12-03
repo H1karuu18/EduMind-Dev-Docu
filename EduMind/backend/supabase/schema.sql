@@ -5,7 +5,7 @@
 create extension if not exists pgcrypto;
 
 do $$ begin
-  create type public.edumind_role as enum ('Educator', 'Collaborator', 'Reviewer', 'Admin');
+  create type public.edumind_role as enum ('Educator', 'Reviewer', 'Admin');
 exception when duplicate_object then null;
 end $$;
 

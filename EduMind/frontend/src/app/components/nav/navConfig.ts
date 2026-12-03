@@ -1,6 +1,6 @@
 import {
-  Activity, BarChart2, Building2, Calendar, CheckSquare, ClipboardList,
-  FileText, FolderOpen, GitBranch, LayoutDashboard, Shield, UserCog, type LucideIcon,
+  Activity, Bell, CheckSquare, ClipboardList, FileText, GitBranch,
+  LayoutDashboard, Merge, Share2, Sparkles, UserCog, type LucideIcon,
 } from 'lucide-react';
 
 export type EnterpriseRole = 'faculty' | 'executive_director' | 'admin';
@@ -16,24 +16,25 @@ export interface NavItem {
 export const FACULTY_NAV: NavItem[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'my-syllabi', label: 'My Syllabi', icon: FileText, aliases: ['submit-syllabus', 'lesson-plans', 'activity-bank', 'ai-session', 'collaboration', 'collaborations'] },
+  { id: 'syllabus-generation', label: 'Syllabus Generation', icon: Sparkles },
+  { id: 'shared-with-me', label: 'Shared With Me', icon: Share2 },
 ];
 
 export const ED_NAV: NavItem[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'pending-approvals', label: 'Pending Approvals', icon: CheckSquare },
-  { id: 'version-history', label: 'Revision Audit Trail', icon: GitBranch },
-  { id: 'analytics', label: 'Analytics Dashboard', icon: BarChart2 },
-  { id: 'repository', label: 'Repository Overview', icon: FolderOpen },
+  { id: 'review-queue', label: 'Review Queue', icon: CheckSquare },
+  { id: 'my-syllabi', label: 'My Syllabi', icon: FileText, aliases: ['submit-syllabus', 'lesson-plans', 'activity-bank', 'ai-session', 'collaboration', 'collaborations'] },
+  { id: 'syllabus-generation', label: 'Syllabus Generation', icon: Sparkles },
+  { id: 'shared-with-me', label: 'Shared With Me', icon: Share2 },
+  { id: 'notifications', label: 'Notifications', icon: Bell },
 ];
 
 export const ADMIN_NAV: NavItem[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'manage-accounts', label: 'Manage Accounts', icon: UserCog },
-  { id: 'rbac', label: 'RBAC & Roles', icon: Shield },
-  { id: 'departments', label: 'Departments & Subjects', icon: Building2 },
-  { id: 'term-settings', label: 'Term Settings', icon: Calendar },
-  { id: 'audit-logs', label: 'Audit Logs', icon: ClipboardList },
+  { id: 'merges-retractions', label: 'Merges & Retractions', icon: Merge },
+  { id: 'manage-accounts', label: 'Manage Accounts & Roles', icon: UserCog },
   { id: 'system-health', label: 'System Health', icon: Activity },
+  { id: 'audit-logs', label: 'Audit Logs', icon: ClipboardList },
 ];
 
 export const ROLE_LABELS: Record<EnterpriseRole, string> = {
