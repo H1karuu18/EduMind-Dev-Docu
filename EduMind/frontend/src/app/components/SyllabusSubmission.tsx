@@ -16,7 +16,6 @@ const METADATA_TAGS = [
 
 export default function SyllabusSubmission() {
   const [subject, setSubject] = useState('CS301');
-  const [section, setSection] = useState('A');
   const [term, setTerm] = useState('1st Semester 2025-2026');
   const [academicYear, setAcademicYear] = useState('2025-2026');
   const [isDragOver, setIsDragOver] = useState(false);
@@ -84,15 +83,6 @@ export default function SyllabusSubmission() {
                 <MenuItem value="CS401">CS401 — Software Engineering</MenuItem>
                 <MenuItem value="CS205">CS205 — Web Development</MenuItem>
                 <MenuItem value="CS305">CS305 — Computer Networks</MenuItem>
-              </Select>
-            </FormControl>
-
-            <FormControl fullWidth sx={{ mb: 3 }}>
-              <InputLabel>Section</InputLabel>
-              <Select value={section} onChange={e => setSection(e.target.value)} label="Section">
-                {['A', 'B', 'C', 'D'].map(s => (
-                  <MenuItem key={s} value={s}>Section {s}</MenuItem>
-                ))}
               </Select>
             </FormControl>
 

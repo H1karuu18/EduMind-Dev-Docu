@@ -1,5 +1,5 @@
 import {
-  Activity, BarChart2, Bot, BookOpen, Building2, Calendar, CheckSquare, ClipboardList,
+  Activity, BarChart2, Building2, Calendar, CheckSquare, ClipboardList,
   FileText, FolderOpen, GitBranch, LayoutDashboard, Shield, UserCog, type LucideIcon,
 } from 'lucide-react';
 
@@ -15,12 +15,7 @@ export interface NavItem {
 
 export const FACULTY_NAV: NavItem[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'my-syllabi', label: 'My Syllabi', icon: FileText, aliases: ['submit-syllabus'] },
-  { id: 'lesson-plans', label: 'Lesson Plans', icon: FileText },
-  { id: 'ai-session', label: 'AI Knowledge Sessions', icon: Bot },
-  { id: 'activity-bank', label: 'Activity Bank', icon: BookOpen },
-  { id: 'ppt-bank', label: 'PPT Bank', icon: FolderOpen },
-  { id: 'collaboration', label: 'Collaboration Space', icon: CheckSquare, aliases: ['collaborations'] },
+  { id: 'my-syllabi', label: 'My Syllabi', icon: FileText, aliases: ['submit-syllabus', 'lesson-plans', 'activity-bank', 'ai-session', 'collaboration', 'collaborations'] },
 ];
 
 export const ED_NAV: NavItem[] = [
@@ -33,6 +28,7 @@ export const ED_NAV: NavItem[] = [
 
 export const ADMIN_NAV: NavItem[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'admin-analytics', label: 'Analytics', icon: BarChart2 },
   { id: 'manage-accounts', label: 'Manage Accounts', icon: UserCog },
   { id: 'rbac', label: 'RBAC & Roles', icon: Shield },
   { id: 'departments', label: 'Departments & Subjects', icon: Building2 },

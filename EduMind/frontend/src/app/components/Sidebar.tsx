@@ -1,7 +1,7 @@
 import { Typography, Box } from '@mui/material';
 import {
-  LayoutDashboard, FileText, Bot, CheckSquare, GitBranch, Bell,
-  FolderOpen, BarChart2, Monitor, Settings, LogOut, BookOpen,
+  LayoutDashboard, FileText, CheckSquare, GitBranch, Bell,
+  FolderOpen, BarChart2, Monitor, Settings, LogOut,
   UserCog, Shield, Building2, Calendar, ClipboardList, Activity, Map
 } from 'lucide-react';
 import { ImageWithFallback } from './figma/ImageWithFallback';
@@ -9,19 +9,14 @@ import logoImage from '../../imports/Screenshot_2026-05-19_111637.png';
 
 type EnterpriseRole = 'faculty' | 'executive_director' | 'admin';
 
-interface NavItem { id: string; label: string; icon: React.ElementType; }
+interface NavItem { id: string; label: string; icon: React.ElementType; aliases?: string[]; }
 
 const FACULTY_NAV: NavItem[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'my-workspace', label: 'My Workspace', icon: LayoutDashboard },
-  { id: 'my-syllabi', label: 'My Syllabi', icon: FileText },
-  { id: 'lesson-plans', label: 'Lesson Plans', icon: FileText },
+  { id: 'my-syllabi', label: 'My Syllabi', icon: FileText, aliases: ['submit-syllabus', 'lesson-plans', 'activity-bank', 'ai-session', 'collaboration', 'collaborations'] },
   { id: 'roadmap', label: 'Curriculum Roadmap', icon: Map },
-  { id: 'ai-session', label: 'AI Knowledge Sessions', icon: Bot },
-  { id: 'activity-bank', label: 'Activity Bank', icon: BookOpen },
-  { id: 'ppt-bank', label: 'PPT Bank', icon: FolderOpen },
   { id: 'commit-log', label: 'Commit Log', icon: GitBranch },
-  { id: 'collaboration', label: 'Collaboration Space', icon: CheckSquare },
   { id: 'cross-section', label: 'Cross-Section Monitor', icon: Monitor },
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'settings', label: 'Settings', icon: Settings },
@@ -91,7 +86,7 @@ export default function Sidebar({ currentPage, onNavigate, userRole, userName, o
       <nav className="flex-1 overflow-y-auto px-2 py-3">
         {navItems.map(item => {
           const Icon = item.icon;
-          const isActive = currentPage === item.id;
+          const isActive = currentPage === item.id || item.aliases?.includes(currentPage) === true;
           return (
             <button
               key={item.id}
