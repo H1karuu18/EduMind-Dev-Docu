@@ -28,6 +28,7 @@ export const ED_NAV: NavItem[] = [
 
 export const ADMIN_NAV: NavItem[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'admin-analytics', label: 'Analytics', icon: BarChart2 },
   { id: 'manage-accounts', label: 'Manage Accounts', icon: UserCog },
   { id: 'rbac', label: 'RBAC & Roles', icon: Shield },
   { id: 'departments', label: 'Departments & Subjects', icon: Building2 },

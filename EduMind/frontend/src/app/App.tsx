@@ -27,6 +27,7 @@ import SyllabusSubmission from "./components/SyllabusSubmission";
 import PeerReviewScreen from "./components/PeerReviewScreen";
 import ActivityBank from "./components/ActivityBank";
 import AdminPanel from "./components/AdminPanel";
+import AdminAnalytics from "./components/AdminAnalytics";
 import VersionHistory from "./components/VersionHistory";
 import CrossSectionMonitor from "./components/CrossSectionMonitor";
 import EDDashboard from "./components/EDDashboard";
@@ -49,6 +50,7 @@ const SYLLABUS_PAGE_ROUTES: Record<string, string> = {
   "activity-bank": "/syllabi/activity-bank",
   "ai-session": "/syllabi/ai-sessions",
   collaboration: "/syllabi/collaboration",
+  "admin-analytics": "/admin/analytics",
 };
 
 const SYLLABUS_ROUTE_PAGES: Record<string, string> = Object.fromEntries(
@@ -585,7 +587,9 @@ function AppShell() {
           : "faculty";
 
     const renderEnterprisePage = () => {
-      if (enterpriseRole === "admin") return <AdminPanel />;
+      if (enterpriseRole === "admin") {
+        return currentPage === "admin-analytics" ? <AdminAnalytics /> : <AdminPanel />;
+      }
 
       if (enterpriseRole === "executive_director") {
         switch (currentPage) {
@@ -772,6 +776,18 @@ function AppShell() {
       />
       <Route path="/lesson-plans" element={<Navigate to="/syllabi/lesson-plans" replace />} />
       <Route path="/activity-bank" element={<Navigate to="/syllabi/activity-bank" replace />} />
+      <Route
+        path="/admin/analytics"
+        element={
+          !isAuthenticated ? (
+            <Navigate to="/login" replace state={{ from: location.pathname }} />
+          ) : activeProfile?.role === "Admin" ? (
+            renderAuthenticatedApp()
+          ) : (
+            <Navigate to="/dashboard" replace />
+          )
+        }
+      />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
