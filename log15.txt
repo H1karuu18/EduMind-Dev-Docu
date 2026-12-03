@@ -1,9 +1,0 @@
-10485729
-    + CategoryInfo          : WriteError: (AirlineSeatLegroomNormalOutlined.d.ts:FileInfo) [Remove-
-   Item], DirectoryNotFoundException
-    + FullyQualifiedErrorId : RemoveFileSystemItemIOError,Microsoft.PowerShell.Commands.RemoveItemC
-   ommand
-Remove-Item : Cannot remove item C:\Users\Eunice Nipas\Desktop\EduMind\EduMind-Dev-Docu\EduMind\fron
-tend\node_modules\.pnpm\@mui+icons-material@7.3.5_@mui+material@7.3.5_@emotion+react@11.14.0_@types+
-
-pnpm dirs: True
