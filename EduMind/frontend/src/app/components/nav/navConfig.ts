@@ -1,9 +1,9 @@
 import {
   Activity, Bell, CheckSquare, ClipboardList, FileText, GitBranch,
-  LayoutDashboard, Merge, Share2, Sparkles, UserCog, type LucideIcon,
+  LayoutDashboard, Merge, Share2, UserCog, type LucideIcon,
 } from 'lucide-react';
 
-export type EnterpriseRole = 'faculty' | 'executive_director' | 'admin';
+export type EnterpriseRole = 'faculty' | 'executive_director' | 'admin' | 'system_admin';
 
 export interface NavItem {
   id: string;
@@ -15,16 +15,14 @@ export interface NavItem {
 
 export const FACULTY_NAV: NavItem[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'my-syllabi', label: 'My Syllabi', icon: FileText, aliases: ['submit-syllabus', 'lesson-plans', 'activity-bank', 'ai-session', 'collaboration', 'collaborations'] },
-  { id: 'syllabus-generation', label: 'Syllabus Generation', icon: Sparkles },
+  { id: 'my-syllabi', label: 'My Syllabi', icon: FileText, aliases: ['submit-syllabus', 'syllabus-generation', 'lesson-plans', 'activity-bank', 'ai-session', 'collaboration', 'collaborations'] },
   { id: 'shared-with-me', label: 'Shared With Me', icon: Share2 },
 ];
 
 export const ED_NAV: NavItem[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'review-queue', label: 'Review Queue', icon: CheckSquare },
-  { id: 'my-syllabi', label: 'My Syllabi', icon: FileText, aliases: ['submit-syllabus', 'lesson-plans', 'activity-bank', 'ai-session', 'collaboration', 'collaborations'] },
-  { id: 'syllabus-generation', label: 'Syllabus Generation', icon: Sparkles },
+  { id: 'my-syllabi', label: 'My Syllabi', icon: FileText, aliases: ['submit-syllabus', 'syllabus-generation', 'lesson-plans', 'activity-bank', 'ai-session', 'collaboration', 'collaborations'] },
   { id: 'shared-with-me', label: 'Shared With Me', icon: Share2 },
   { id: 'notifications', label: 'Notifications', icon: Bell },
 ];
@@ -37,15 +35,21 @@ export const ADMIN_NAV: NavItem[] = [
   { id: 'audit-logs', label: 'Audit Logs', icon: ClipboardList },
 ];
 
+export const SYSTEM_ADMIN_NAV: NavItem[] = [
+  { id: 'system-health', label: 'System Health & Audit', icon: Activity },
+];
+
 export const ROLE_LABELS: Record<EnterpriseRole, string> = {
   faculty: 'Faculty Member',
   executive_director: 'Reviewer · Executive Director',
   admin: 'System Administrator',
+  system_admin: 'System Admin',
 };
 
 export function getNavItems(role: EnterpriseRole): NavItem[] {
   if (role === 'faculty') return FACULTY_NAV;
   if (role === 'executive_director') return ED_NAV;
+  if (role === 'system_admin') return SYSTEM_ADMIN_NAV;
   return ADMIN_NAV;
 }
 

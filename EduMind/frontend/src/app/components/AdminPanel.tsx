@@ -14,13 +14,18 @@ interface Account {
   role: 'Educator' | 'Reviewer' | 'Admin';
   archived: boolean;
 }
+interface HealthResponse {
+  checked_at: string;
+  services: Record<string, { status: 'healthy' | 'degraded' | 'unavailable'; detail: string }>;
+  recent_audit_entry_count: number;
+}
 
 export default function AdminPanel({ currentPage = 'dashboard' }: { currentPage?: string }) {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [search, setSearch] = useState('');
   const [message, setMessage] = useState('');
   const [auditRows, setAuditRows] = useState<any[]>([]);
-  const [healthChecked, setHealthChecked] = useState('');
+  const [health, setHealth] = useState<HealthResponse | null>(null);
 
   useEffect(() => {
     if (!hasSupabaseConfig()) return;
@@ -68,7 +73,10 @@ export default function AdminPanel({ currentPage = 'dashboard' }: { currentPage?
       setMessage('You cannot archive your own account.');
       return;
     }
-    const { error } = await client.from('profiles').update({ archived: !account.archived }).eq('id', account.id);
+    const { error } = await client.rpc('set_profile_archived', {
+      target_user_id: account.auth_user_id,
+      archived_state: !account.archived,
+    });
     if (error) setMessage(error.message);
     else {
       setAccounts((rows) => rows.map((row) => row.id === account.id ? { ...row, archived: !account.archived } : row));
@@ -81,6 +89,25 @@ export default function AdminPanel({ currentPage = 'dashboard' }: { currentPage?
       : currentPage === 'system-health' ? 'System Health'
         : currentPage === 'audit-logs' ? 'Audit Logs'
           : 'Manage Accounts & Roles';
+
+  const refreshHealth = async () => {
+    try {
+      const { data: sessionData, error: sessionError } = await getSupabaseClient().auth.getSession();
+      if (sessionError) throw sessionError;
+      const token = sessionData.session?.access_token;
+      if (!token) throw new Error('Sign in before checking system health.');
+      const response = await fetch('/api/system-health', { headers: { Authorization: `Bearer ${token}` } });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error ?? 'System health check failed.');
+      setHealth(result as HealthResponse);
+    } catch (healthError) {
+      setMessage(healthError instanceof Error ? healthError.message : 'System health check failed.');
+    }
+  };
+
+  useEffect(() => {
+    if (currentPage === 'system-health') void refreshHealth();
+  }, [currentPage]);
 
   const exportAudit = () => {
     const csv = [
@@ -142,12 +169,16 @@ export default function AdminPanel({ currentPage = 'dashboard' }: { currentPage?
           <Paper sx={{ p: 3 }}>
             <div className="flex justify-between items-center mb-4">
               <Typography fontWeight={700}>Service status</Typography>
-              <Button startIcon={<RefreshCw />} onClick={() => setHealthChecked(new Date().toLocaleString())}>Refresh</Button>
+              <Button startIcon={<RefreshCw />} onClick={() => void refreshHealth()}>Refresh</Button>
             </div>
-            {['Database', 'Authentication', 'Storage', 'Email', 'Gemini generation'].map((service) => (
-              <div key={service} className="flex justify-between border-b py-3"><span>{service}</span><Chip size="small" label="Check via server" /></div>
+            {Object.entries(health?.services ?? {}).map(([service, check]) => (
+              <div key={service} className="flex justify-between border-b py-3">
+                <span>{service}: {check.detail}</span>
+                <Chip size="small" label={check.status} color={check.status === 'healthy' ? 'success' : check.status === 'degraded' ? 'warning' : 'error'} />
+              </div>
             ))}
-            {healthChecked && <Typography variant="caption" mt={2} display="block">Last checked: {healthChecked}</Typography>}
+            {!health && <Typography variant="body2" color="text.secondary">Service checks have not completed.</Typography>}
+            {health && <Typography variant="caption" mt={2} display="block">Last checked: {new Date(health.checked_at).toLocaleString()}</Typography>}
           </Paper>
         )}
 

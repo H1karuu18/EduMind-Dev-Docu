@@ -1,196 +1,271 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  TextField, Button, Typography, Paper, Box, Chip,
-  MenuItem, Select, FormControl, InputLabel, InputAdornment
+  Alert, Button, Chip, CircularProgress, FormControl, InputAdornment, InputLabel,
+  MenuItem, Paper, Select, TextField, Typography,
 } from '@mui/material';
-import { Search, FileText, Upload, Eye } from 'lucide-react';
+import { Download, Eye, FileText, Search, Upload } from 'lucide-react';
+import { getSupabaseClient, hasSupabaseConfig } from '../supabase';
 
-interface Activity {
+interface Resource {
   id: string;
   title: string;
-  subject: string;
-  type: string;
-  uploader: string;
-  date: string;
+  resource_type: string;
+  description: string | null;
+  subject: string | null;
+  term: string | null;
+  owner_id: string | null;
+  storage_path: string | null;
+  attached_syllabus_id: string | null;
+  created_at: string;
 }
+interface SyllabusOption { id: string; title: string; }
 
-const ACTIVITIES: Activity[] = [
-  { id: '1', title: 'ER Diagram Practice Set', subject: 'CS301', type: 'Activity', uploader: 'Dr. Dela Cruz', date: '2026-05-15' },
-  { id: '2', title: 'Week 3 Sorting Quiz', subject: 'CS201', type: 'Quiz', uploader: 'Prof. Reyes', date: '2026-05-10' },
-  { id: '3', title: 'HTML/CSS Mini Project Brief', subject: 'CS205', type: 'Project', uploader: 'Prof. Cruz', date: '2026-05-08' },
-  { id: '4', title: 'Algorithm Analysis Worksheet', subject: 'CS201', type: 'Worksheet', uploader: 'Prof. Reyes', date: '2026-05-05' },
-  { id: '5', title: 'Network Topology Case Study', subject: 'CS305', type: 'Case Study', uploader: 'Dr. Mendoza', date: '2026-05-03' },
-  { id: '6', title: 'SE Design Patterns Lecture Notes', subject: 'CS401', type: 'Notes', uploader: 'Dr. Santos', date: '2026-04-28' },
-  { id: '7', title: 'Python Basics Assessment', subject: 'CS101', type: 'Assessment', uploader: 'Dr. Dela Cruz', date: '2026-04-25' },
-  { id: '8', title: 'SQL Join Exercises', subject: 'CS301', type: 'Activity', uploader: 'Dr. Dela Cruz', date: '2026-04-20' },
-  { id: '9', title: 'Agile Retrospective Worksheet', subject: 'CS401', type: 'Worksheet', uploader: 'Dr. Santos', date: '2026-04-18' },
-];
-
-const TYPE_COLORS: Record<string, 'primary' | 'secondary' | 'success' | 'warning' | 'info' | 'default'> = {
-  Quiz: 'warning',
-  Activity: 'primary',
-  Project: 'success',
-  Worksheet: 'info',
-  'Case Study': 'secondary',
-  Notes: 'default',
-  Assessment: 'warning',
-};
+const STORAGE_BUCKET = 'resources';
+const ALLOWED_TYPES = new Set([
+  'application/pdf',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+]);
 
 export default function ActivityBank() {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [subjectFilter, setSubjectFilter] = useState('All');
-  const [typeFilter, setTypeFilter] = useState('All');
+  const [resources, setResources] = useState<Resource[]>([]);
+  const [syllabi, setSyllabi] = useState<SyllabusOption[]>([]);
+  const [search, setSearch] = useState('');
+  const [subjectFilter, setSubjectFilter] = useState('all');
+  const [typeFilter, setTypeFilter] = useState('all');
+  const [termFilter, setTermFilter] = useState('all');
+  const [loading, setLoading] = useState(true);
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState('');
 
-  const filtered = ACTIVITIES.filter(a => {
-    const matchSearch =
-      a.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      a.subject.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      a.type.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchSubject = subjectFilter === 'All' || a.subject === subjectFilter;
-    const matchType = typeFilter === 'All' || a.type === typeFilter;
-    return matchSearch && matchSubject && matchType;
+  const loadResources = useCallback(async () => {
+    if (!hasSupabaseConfig()) {
+      setError('Supabase is not configured for this deployment.');
+      setResources([]);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setError('');
+    const client = getSupabaseClient();
+    const [resourcesResult, syllabiResult] = await Promise.all([
+      client.from('resources')
+        .select('id,title,resource_type,description,subject,term,owner_id,storage_path,attached_syllabus_id,created_at')
+        .order('created_at', { ascending: false }),
+      client.from('academic_documents').select('id,title').order('updated_at', { ascending: false }),
+    ]);
+    if (resourcesResult.error) setError(resourcesResult.error.message);
+    else setResources((resourcesResult.data as Resource[]) ?? []);
+    if (syllabiResult.error) setError((current) => current || syllabiResult.error.message);
+    else setSyllabi((syllabiResult.data as SyllabusOption[]) ?? []);
+    setLoading(false);
+  }, []);
+
+  useEffect(() => { void loadResources(); }, [loadResources]);
+
+  const subjects = useMemo(() =>
+    [...new Set(resources.map((item) => item.subject).filter((value): value is string => Boolean(value)))].sort(),
+  [resources]);
+  const types = useMemo(() =>
+    [...new Set(resources.map((item) => item.resource_type).filter(Boolean))].sort(),
+  [resources]);
+  const terms = useMemo(() =>
+    [...new Set(resources.map((item) => item.term).filter((value): value is string => Boolean(value)))].sort(),
+  [resources]);
+
+  const filtered = resources.filter((resource) => {
+    const searchMatches = `${resource.title} ${resource.description ?? ''} ${resource.subject ?? ''} ${resource.resource_type}`
+      .toLowerCase().includes(search.toLowerCase());
+    return searchMatches
+      && (subjectFilter === 'all' || resource.subject === subjectFilter)
+      && (typeFilter === 'all' || resource.resource_type === typeFilter)
+      && (termFilter === 'all' || resource.term === termFilter);
   });
+
+  const upload = async (file?: File) => {
+    if (!file) return;
+    setError('');
+    if (!ALLOWED_TYPES.has(file.type)) {
+      setError('Only PDF, DOCX, and PPTX files can be uploaded.');
+      return;
+    }
+    const { data: authData, error: authError } = await getSupabaseClient().auth.getUser();
+    if (authError || !authData.user) {
+      setError(authError?.message ?? 'Sign in to upload a resource.');
+      return;
+    }
+    setUploading(true);
+    const path = `${authData.user.id}/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+    const client = getSupabaseClient();
+    const { data: profile, error: profileError } = await client.from('profiles')
+      .select('institution_id')
+      .eq('auth_user_id', authData.user.id)
+      .single();
+    if (profileError) {
+      setError(profileError.message);
+      setUploading(false);
+      return;
+    }
+    const { error: storageError } = await client.storage.from(STORAGE_BUCKET).upload(path, file, {
+      contentType: file.type,
+      upsert: false,
+    });
+    if (storageError) {
+      setError(storageError.message);
+      setUploading(false);
+      return;
+    }
+    const title = file.name.replace(/\.[^.]+$/, '');
+    const resourceType = file.type.includes('presentation') ? 'PPT' : file.type === 'application/pdf' ? 'Reference' : 'Document';
+    const { error: insertError } = await client.from('resources').insert({
+      owner_id: authData.user.id,
+      title,
+      resource_type: resourceType,
+      subject: null,
+      term: null,
+      institution_id: profile.institution_id,
+      description: '',
+      storage_path: path,
+      metadata: { mime_type: file.type, original_name: file.name },
+    });
+    if (insertError) {
+      await client.storage.from(STORAGE_BUCKET).remove([path]);
+      setError(insertError.message);
+    } else {
+      await loadResources();
+    }
+    setUploading(false);
+  };
+
+  const openResource = async (resource: Resource, download: boolean) => {
+    if (!resource.storage_path) {
+      setError('This resource has no file attached.');
+      return;
+    }
+    const { data, error: signedUrlError } = await getSupabaseClient()
+      .storage.from(STORAGE_BUCKET)
+      .createSignedUrl(resource.storage_path, 60, download ? { download: true } : undefined);
+    if (signedUrlError) {
+      setError(signedUrlError.message);
+      return;
+    }
+    window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
+  };
+
+  const attachToSyllabus = async (resource: Resource, syllabusId: string) => {
+    const { error: updateError } = await getSupabaseClient().from('resources')
+      .update({ attached_syllabus_id: syllabusId || null })
+      .eq('id', resource.id);
+    if (updateError) setError(updateError.message);
+    else setResources((current) => current.map((item) =>
+      item.id === resource.id ? { ...item, attached_syllabus_id: syllabusId || null } : item));
+  };
 
   return (
     <div className="h-full overflow-y-auto bg-gray-50">
-      <Box className="bg-white border-b border-gray-200 px-8 py-4">
+      <div className="bg-white border-b border-gray-200 px-8 py-4">
         <div className="flex items-center justify-between">
           <div>
-            <Typography variant="h5" sx={{ fontWeight: 700 }}>Activity Bank</Typography>
-            <Typography variant="body2" className="text-gray-500">
-              Shared resources within SOCIT
-            </Typography>
+            <Typography variant="h5" sx={{ fontWeight: 700 }}>Resource Bank</Typography>
+            <Typography variant="body2" color="text.secondary">Shared course materials from Supabase Storage</Typography>
           </div>
-          <Button
-            variant="contained"
-            startIcon={<Upload className="w-4 h-4" />}
-            sx={{ textTransform: 'none', borderRadius: '8px', minHeight: 44 }}
-          >
-            Contribute to Activity Bank
+          <Button component="label" variant="contained" startIcon={uploading ? <CircularProgress size={16} /> : <Upload size={16} />} disabled={uploading}>
+            Upload resource
+            <input hidden type="file" accept=".pdf,.docx,.pptx" onChange={(event) => {
+              void upload(event.target.files?.[0]);
+              event.target.value = '';
+            }} />
           </Button>
         </div>
-      </Box>
+      </div>
 
-      <div className="max-w-7xl mx-auto px-8 py-6">
-        {/* Search and Filters */}
-        <Paper sx={{ borderRadius: '8px', p: 4, mb: 6 }}>
+      <div className="mx-auto max-w-7xl px-6 py-6">
+        {error && <Alert severity="error" sx={{ mb: 3 }} action={<Button color="inherit" size="small" onClick={() => void loadResources()}>Retry</Button>}>{error}</Alert>}
+        <Paper sx={{ p: 3, mb: 3 }}>
           <TextField
             fullWidth
-            placeholder="Search activities, quizzes, or materials..."
-            value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
-            InputProps={{
-              startAdornment: (
-                <InputAdornment position="start">
-                  <Search className="w-5 h-5 text-gray-400" />
-                </InputAdornment>
-              ),
-            }}
-            sx={{ mb: 3 }}
+            label="Search resources"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            InputProps={{ startAdornment: <InputAdornment position="start"><Search size={18} /></InputAdornment> }}
+            sx={{ mb: 2 }}
           />
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-3">
             <FormControl size="small" sx={{ minWidth: 160 }}>
               <InputLabel>Subject</InputLabel>
-              <Select value={subjectFilter} onChange={e => setSubjectFilter(e.target.value)} label="Subject">
-                <MenuItem value="All">All Subjects</MenuItem>
-                {['CS101', 'CS201', 'CS301', 'CS401', 'CS205', 'CS305'].map(s => (
-                  <MenuItem key={s} value={s}>{s}</MenuItem>
-                ))}
+              <Select value={subjectFilter} label="Subject" onChange={(event) => setSubjectFilter(event.target.value)}>
+                <MenuItem value="all">All subjects</MenuItem>
+                {subjects.map((subject) => <MenuItem key={subject} value={subject}>{subject}</MenuItem>)}
               </Select>
             </FormControl>
             <FormControl size="small" sx={{ minWidth: 160 }}>
-              <InputLabel>Document Type</InputLabel>
-              <Select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} label="Document Type">
-                <MenuItem value="All">All Types</MenuItem>
-                {['Quiz', 'Activity', 'Project', 'Worksheet', 'Case Study', 'Notes', 'Assessment'].map(t => (
-                  <MenuItem key={t} value={t}>{t}</MenuItem>
-                ))}
+              <InputLabel>Type</InputLabel>
+              <Select value={typeFilter} label="Type" onChange={(event) => setTypeFilter(event.target.value)}>
+                <MenuItem value="all">All types</MenuItem>
+                {types.map((type) => <MenuItem key={type} value={type}>{type}</MenuItem>)}
               </Select>
             </FormControl>
-            <Button
-              variant="outlined"
-              size="small"
-              onClick={() => { setSearchQuery(''); setSubjectFilter('All'); setTypeFilter('All'); }}
-              sx={{ textTransform: 'none' }}
-            >
-              Clear Filters
-            </Button>
+            <FormControl size="small" sx={{ minWidth: 160 }}>
+              <InputLabel>Term</InputLabel>
+              <Select value={termFilter} label="Term" onChange={(event) => setTermFilter(event.target.value)}>
+                <MenuItem value="all">All terms</MenuItem>
+                {terms.map((term) => <MenuItem key={term} value={term}>{term}</MenuItem>)}
+              </Select>
+            </FormControl>
+            <Button onClick={() => { setSearch(''); setSubjectFilter('all'); setTypeFilter('all'); setTermFilter('all'); }}>Clear filters</Button>
           </div>
         </Paper>
 
-        {/* Results count */}
-        <Typography variant="body2" className="text-gray-500 mb-4">
-          Showing {filtered.length} of {ACTIVITIES.length} activities
-        </Typography>
-
-        {/* Activity Card Grid */}
-        <div className="grid grid-cols-3 gap-4">
-          {filtered.map(activity => (
-            <Paper key={activity.id} sx={{ borderRadius: '8px', p: 3 }} className="hover:shadow-md transition-shadow">
-              <div className="flex items-start gap-3 mb-3">
-                <div className="w-10 h-10 rounded-lg bg-gray-100 flex items-center justify-center shrink-0">
-                  <FileText className="w-5 h-5 text-gray-500" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <Typography variant="subtitle2" sx={{ fontWeight: 600 }} className="truncate">
-                    {activity.title}
-                  </Typography>
-                  <div className="flex items-center gap-2 mt-1">
-                    <Chip label={activity.subject} size="small" sx={{ fontSize: '0.65rem', height: 18 }} />
-                    <Chip
-                      label={activity.type}
-                      size="small"
-                      color={TYPE_COLORS[activity.type] || 'default'}
-                      sx={{ fontSize: '0.65rem', height: 18 }}
-                    />
+        {loading ? (
+          <div className="flex justify-center p-12"><CircularProgress /></div>
+        ) : filtered.length === 0 ? (
+          <Paper className="p-12 text-center">
+            <FileText className="mx-auto mb-3 text-slate-400" />
+            <Typography color="text.secondary">{resources.length ? 'No resources match these filters.' : 'No shared materials are available yet.'}</Typography>
+          </Paper>
+        ) : (
+          <>
+            <Typography variant="body2" color="text.secondary" mb={2}>Showing {filtered.length} of {resources.length} resources</Typography>
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {filtered.map((resource) => (
+                <Paper key={resource.id} sx={{ p: 3 }}>
+                  <div className="mb-3 flex items-start gap-3">
+                    <FileText className="mt-1 shrink-0 text-slate-500" />
+                    <div className="min-w-0">
+                      <Typography fontWeight={700} className="break-words">{resource.title}</Typography>
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        {resource.subject && <Chip size="small" label={resource.subject} />}
+                        <Chip size="small" label={resource.resource_type} />
+                        {resource.term && <Chip size="small" variant="outlined" label={resource.term} />}
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </div>
-
-              <div className="space-y-1 mb-3">
-                <Typography variant="caption" className="text-gray-500 block">
-                  Uploaded by {activity.uploader}
-                </Typography>
-                <Typography variant="caption" className="text-gray-400 block">
-                  {activity.date}
-                </Typography>
-              </div>
-
-              <div className="flex gap-2">
-                <Button
-                  size="small"
-                  variant="outlined"
-                  startIcon={<Eye className="w-3 h-3" />}
-                  sx={{ textTransform: 'none', fontSize: '0.75rem', flex: 1, minHeight: 44, borderRadius: '8px' }}
-                >
-                  Preview
-                </Button>
-                <Button
-                  size="small"
-                  variant="contained"
-                  sx={{ textTransform: 'none', fontSize: '0.75rem', flex: 1, minHeight: 44, borderRadius: '8px' }}
-                >
-                  Use This
-                </Button>
-              </div>
-            </Paper>
-          ))}
-        </div>
-
-        {filtered.length === 0 && (
-          <Box className="text-center py-16">
-            <FileText className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-            <Typography variant="body1" className="text-gray-500">
-              No activities found matching your search.
-            </Typography>
-          </Box>
+                  {resource.description && <Typography variant="body2" color="text.secondary" mb={2}>{resource.description}</Typography>}
+                  <Typography variant="caption" color="text.secondary" display="block" mb={2}>
+                    Added {new Date(resource.created_at).toLocaleDateString()}
+                  </Typography>
+                  <div className="flex gap-2">
+                    <Button size="small" startIcon={<Eye size={14} />} onClick={() => void openResource(resource, false)}>Preview</Button>
+                    <Button size="small" startIcon={<Download size={14} />} onClick={() => void openResource(resource, true)}>Download</Button>
+                  </div>
+                  {resource.owner_id && syllabi.length > 0 && (
+                    <FormControl size="small" fullWidth sx={{ mt: 2 }}>
+                      <InputLabel>Attach to syllabus</InputLabel>
+                      <Select
+                        label="Attach to syllabus"
+                        value={resource.attached_syllabus_id ?? ''}
+                        onChange={(event) => void attachToSyllabus(resource, event.target.value)}
+                      >
+                        <MenuItem value="">Not attached</MenuItem>
+                        {syllabi.map((syllabus) => <MenuItem key={syllabus.id} value={syllabus.id}>{syllabus.title}</MenuItem>)}
+                      </Select>
+                    </FormControl>
+                  )}
+                </Paper>
+              ))}
+            </div>
+          </>
         )}
-
-        <Box className="mt-8 text-center">
-          <Typography variant="caption" className="text-gray-400">
-            Activities are shared within SOCIT only.
-          </Typography>
-        </Box>
       </div>
     </div>
   );

@@ -12,62 +12,86 @@ interface Message {
   source?: string;
 }
 
-const INITIAL_MESSAGES: Message[] = [
-  {
-    id: 1, role: 'ai',
-    text: "Hello! I'm EduMind AI for MNTSDEV T1. I can answer questions based on the course materials you've uploaded to this session. No external sources are used.",
-    time: '10:00 AM',
-  },
-  {
-    id: 2, role: 'user',
-    text: 'What topics have I covered up to Week 4 based on my roadmap?',
-    time: '10:02 AM',
-  },
-  {
-    id: 3, role: 'ai',
-    text: 'Based on your uploaded roadmap and syllabus, you have covered: Week 1 — Introduction to Systems Analysis, Week 2 — Requirements Gathering, Week 3 — Use Case Modeling, Week 4 — Activity Diagrams.',
-    time: '10:02 AM',
-    source: 'MNTSDEV_Syllabus_v1.2.pdf',
-  },
-];
+interface AIKnowledgeSessionProps {
+  syllabusId?: string;
+  syllabusTitle?: string;
+  generatedSyllabusName?: string;
+  collaborators?: Array<{ name: string; role: string }>;
+  onRefine?: (instruction: string) => Promise<string>;
+  onUploadMaterials?: () => void;
+  initialMaterials?: Array<{ id: string; name: string; status: string }>;
+}
 
-const MATERIALS = [
-  { id: '1', name: 'MNTSDEV_Syllabus_v1.2.pdf', status: 'indexed' },
-  { id: '2', name: 'Week1_Lecture.pptx', status: 'indexed' },
-  { id: '3', name: 'Week2_Activity_Guide.docx', status: 'indexing' },
-  { id: '4', name: 'Week3_UML_Reference.pdf', status: 'pending' },
-  { id: '5', name: 'Week4_Lab_Instructions.docx', status: 'pending' },
-];
-
-const COLLABORATORS = [
-  { name: 'J. Lopez', role: 'Viewer' },
-  { name: 'M. Cruz', role: 'Editor' },
-];
-
-export default function AIKnowledgeSession() {
-  const [messages, setMessages] = useState<Message[]>(INITIAL_MESSAGES);
+export default function AIKnowledgeSession({
+  syllabusTitle = 'Course',
+  generatedSyllabusName,
+  collaborators = [],
+  onRefine,
+  onUploadMaterials,
+  initialMaterials,
+}: AIKnowledgeSessionProps) {
+  const [messages, setMessages] = useState<Message[]>(() => [
+    {
+      id: 1,
+      role: 'ai',
+      text: `Hello! This session is scoped to ${syllabusTitle}. Ask about its course outcomes, weekly topics, or draft outline.`,
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    },
+  ]);
   const [inputText, setInputText] = useState('');
-  const [materials, setMaterials] = useState(MATERIALS);
+  const [refining, setRefining] = useState(false);
+  const [materials, setMaterials] = useState(() => generatedSyllabusName
+    ? [
+        { id: 'generated-syllabus', name: generatedSyllabusName, status: 'indexed' },
+        ...(initialMaterials ?? []),
+      ]
+    : (initialMaterials ?? []));
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  const handleSend = () => {
+  const handleSend = async () => {
     if (!inputText.trim()) return;
+    const request = inputText.trim();
     const userMsg: Message = {
-      id: messages.length + 1, role: 'user', text: inputText,
+      id: messages.length + 1, role: 'user', text: request,
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     };
-    const aiMsg: Message = {
-      id: messages.length + 2, role: 'ai',
-      text: 'Based on the uploaded session materials, here is the relevant information for your query. Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.',
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      source: 'MNTSDEV_Syllabus_v1.2.pdf',
-    };
-    setMessages(prev => [...prev, userMsg, aiMsg]);
+    setMessages((prev) => [...prev, userMsg]);
     setInputText('');
+    if (!onRefine) {
+      setMessages((prev) => [...prev, {
+        id: prev.length + 1,
+        role: 'ai',
+        text: `No grounded AI endpoint is connected to this session yet. Open a syllabus workspace for ${syllabusTitle} to refine its draft using the syllabus context.`,
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        source: materials[0]?.name,
+      }]);
+      return;
+    }
+
+    setRefining(true);
+    try {
+      const reply = await onRefine(request);
+      setMessages((prev) => [...prev, {
+        id: prev.length + 1,
+        role: 'ai',
+        text: reply,
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        source: materials[0]?.name,
+      }]);
+    } catch (error) {
+      setMessages((prev) => [...prev, {
+        id: prev.length + 1,
+        role: 'ai',
+        text: error instanceof Error ? error.message : 'The refinement could not be generated.',
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      }]);
+    } finally {
+      setRefining(false);
+    }
   };
 
   const indexedCount = materials.filter(m => m.status === 'indexed').length;
@@ -81,10 +105,10 @@ export default function AIKnowledgeSession() {
             AI Knowledge Session
           </Typography>
           <Typography variant="body2" sx={{ color: '#718096', mb: 2 }}>
-            MNTSDEV — Systems Analysis
+            {syllabusTitle}
           </Typography>
           <Chip
-            label="Scoped to MNTSDEV T1 — No external sources"
+            label={`Scoped to ${syllabusTitle} — No external sources`}
             size="small"
             sx={{ bgcolor: '#F0FFF4', color: '#276749', border: '1px solid #9AE6B4', fontSize: '0.65rem' }}
           />
@@ -99,9 +123,14 @@ export default function AIKnowledgeSession() {
               {indexedCount} of {materials.length} indexed
             </Typography>
           </div>
+          {materials.length === 0 && (
+            <Typography variant="caption" color="text.secondary" display="block" mb={2}>
+              No shared materials are available yet.
+            </Typography>
+          )}
           <LinearProgress
             variant="determinate"
-            value={(indexedCount / materials.length) * 100}
+            value={materials.length ? (indexedCount / materials.length) * 100 : 0}
             sx={{ height: 4, borderRadius: 2, bgcolor: '#EBF0F8', mb: 3, '& .MuiLinearProgress-bar': { bgcolor: '#38A169' } }}
           />
           <div className="space-y-2 mb-4">
@@ -117,18 +146,22 @@ export default function AIKnowledgeSession() {
                     {m.status === 'indexed' ? '✅ Indexed' : m.status === 'indexing' ? '⏳ Indexing...' : '○ Pending'}
                   </span>
                 </div>
-                <IconButton size="small" onClick={() => setMaterials(p => p.filter(x => x.id !== m.id))} sx={{ p: 0.25 }}>
-                  <X className="w-3 h-3 text-[#718096]" />
-                </IconButton>
+                {m.id !== 'generated-syllabus' && (
+                  <IconButton size="small" onClick={() => setMaterials(p => p.filter(x => x.id !== m.id))} sx={{ p: 0.25 }}>
+                    <X className="w-3 h-3 text-[#718096]" />
+                  </IconButton>
+                )}
               </div>
             ))}
           </div>
           <Button
             fullWidth variant="outlined" size="small"
             startIcon={<Upload className="w-3.5 h-3.5" />}
+            onClick={onUploadMaterials}
+            disabled={!onUploadMaterials}
             sx={{ textTransform: 'none', borderRadius: '8px', minHeight: 44, borderColor: '#E2E8F0', color: '#1E3A5F' }}
           >
-            Upload Materials
+            Manage Materials
           </Button>
 
           <div className="mt-5">
@@ -137,7 +170,7 @@ export default function AIKnowledgeSession() {
               <Typography variant="subtitle2" sx={{ fontWeight: 600, color: '#1A202C' }}>Collaborators</Typography>
             </div>
             <div className="space-y-2 mb-2">
-              {COLLABORATORS.map(c => (
+              {collaborators.map(c => (
                 <div key={c.name} className="flex items-center gap-2">
                   <div className="w-6 h-6 rounded-full bg-[#1E3A5F] flex items-center justify-center shrink-0">
                     <Typography variant="caption" sx={{ color: 'white', fontSize: '0.55rem', fontWeight: 700 }}>
@@ -148,6 +181,9 @@ export default function AIKnowledgeSession() {
                   <Chip label={c.role} size="small" sx={{ height: 16, fontSize: '0.6rem' }} />
                 </div>
               ))}
+              {collaborators.length === 0 && (
+                <Typography variant="caption" color="text.secondary">No collaborators have been added to this syllabus.</Typography>
+              )}
             </div>
             <Button size="small" startIcon={<UserPlus className="w-3 h-3" />} sx={{ textTransform: 'none', fontSize: '0.75rem', color: '#1E3A5F' }}>
               Invite Collaborator
@@ -161,7 +197,7 @@ export default function AIKnowledgeSession() {
         <div className="bg-white border-b border-[#E2E8F0] px-6 py-4 flex items-center gap-2">
           <Bot className="w-5 h-5 text-[#1E3A5F]" />
           <Typography variant="subtitle1" sx={{ fontWeight: 700, color: '#1A202C', flex: 1 }}>
-            EduMind AI — MNTSDEV T1 Session
+            EduMind AI — {syllabusTitle} Session
           </Typography>
           <Chip label="RAG" size="small" sx={{ bgcolor: '#EBF0F8', color: '#1E3A5F', fontWeight: 700, fontSize: '0.65rem' }} />
         </div>
@@ -213,12 +249,12 @@ export default function AIKnowledgeSession() {
               value={inputText}
               onChange={e => setInputText(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), handleSend())}
-              multiline maxRows={3} size="small"
+              multiline maxRows={3} size="small" disabled={refining}
               sx={{ '& .MuiOutlinedInput-root': { borderRadius: '8px' } }}
             />
             <IconButton
               onClick={handleSend}
-              disabled={!inputText.trim()}
+              disabled={!inputText.trim() || refining}
               sx={{
                 bgcolor: '#E63946', color: 'white', borderRadius: '8px', width: 44, height: 44,
                 '&:hover': { bgcolor: '#cc2f3b' },

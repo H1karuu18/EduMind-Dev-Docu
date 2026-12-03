@@ -7,7 +7,7 @@ interface SyllabiTabsProps {
 }
 
 const TABS = [
-  { id: "submit-syllabus", label: "New Syllabus", icon: FilePlus2 },
+  { id: "Generate-syllabus", label: "Syllabus Engine", icon: FilePlus2 },
   { id: "lesson-plans", label: "Lesson Plans", icon: ClipboardList },
   { id: "activity-bank", label: "Activity Bank", icon: BookOpen },
   { id: "ai-session", label: "AI Knowledge Sessions", icon: Bot },

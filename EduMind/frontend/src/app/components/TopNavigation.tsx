@@ -12,6 +12,7 @@ import {
 import logoImage from "../../imports/Screenshot_2026-05-19_111637.png";
 import { getNavItems, type EnterpriseRole, type NavItem } from "./nav/navConfig";
 import { ICON_BUTTON, MENU_ITEM, MENU_ITEM_ACTIVE, POPOVER_CONTENT } from "./nav/navStyles";
+import { getSupabaseClient, hasSupabaseConfig } from "../supabase";
 
 interface TopNavigationProps {
   currentPage: string;
@@ -21,14 +22,12 @@ interface TopNavigationProps {
   onLogout: () => void;
 }
 
-const notifications = [
-  {
-    id: "peer-review",
-    title: "Peer review due",
-    message: "2 syllabi require your review",
-    target: { page: "peer-review" },
-  },
-];
+interface NavigationNotification {
+  id: string;
+  title: string;
+  message: string;
+  read: boolean;
+}
 
 const notificationPages = new Set([
   "dashboard",
@@ -60,8 +59,26 @@ export default function TopNavigation({
 }: TopNavigationProps) {
   const [openMenu, setOpenMenu] = useState<"nav" | "notifications" | "settings" | "profile" | null>(null);
   const [search, setSearch] = useState("");
-  const [unreadNotifications, setUnreadNotifications] = useState(true);
+  const [notifications, setNotifications] = useState<NavigationNotification[]>([]);
+  const unreadCount = notifications.filter((notification) => !notification.read).length;
   const shellRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!hasSupabaseConfig()) return;
+    let active = true;
+    void (async () => {
+      const client = getSupabaseClient();
+      const { data: auth } = await client.auth.getUser();
+      if (!auth.user) return;
+      const { data } = await client.from("notifications")
+        .select("id,title,message,read")
+        .eq("user_id", auth.user.id)
+        .order("created_at", { ascending: false })
+        .limit(10);
+      if (active) setNotifications((data as NavigationNotification[]) ?? []);
+    })();
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     const closeOnOutsideClick = (event: MouseEvent) => {
@@ -94,7 +111,6 @@ export default function TopNavigation({
       target?.page && notificationPages.has(target.page)
         ? target.page
         : "dashboard";
-    setUnreadNotifications(false);
     setOpenMenu(null);
     onNavigate(page);
   };
@@ -104,7 +120,7 @@ export default function TopNavigation({
       ? "Faculty Member"
       : userRole === "executive_director"
         ? "Reviewer · Executive Director"
-        : "System Administrator";
+        : userRole === "system_admin" ? "System Admin" : "Institutional Administrator";
   const navItems = getNavItems(userRole);
 
   return (
@@ -142,7 +158,7 @@ export default function TopNavigation({
             open={openMenu === "notifications"}
             onClick={() => toggleMenu("notifications")}
             icon={Bell}
-            badge={unreadNotifications ? 2 : undefined}
+            badge={unreadCount || undefined}
           />
           <TopIcon
             label="Settings"
@@ -198,13 +214,16 @@ export default function TopNavigation({
 
       {openMenu === "notifications" && (
         <PopoverPanel title="Notifications" className="right-28 text-[#1A202C] sm:right-32">
+          {notifications.length === 0 && (
+            <div className="px-4 py-3 text-sm text-[#718096]">You have no alerts.</div>
+          )}
           {notifications.map((notification) => (
             <button
               key={notification.id}
               type="button"
-              onClick={() => openNotification(notification.target)}
+              onClick={() => openNotification({ page: "notifications" })}
               className={`w-full cursor-pointer px-4 py-3 text-left text-sm text-[#1A202C] transition-colors ${
-                unreadNotifications ? "bg-[#EBF4FF]" : "bg-white"
+                !notification.read ? "bg-[#EBF4FF]" : "bg-white"
               } hover:bg-[#DCE6F5] focus-visible:bg-[#DCE6F5] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#1E3A5F]`}
             >
               <strong className="text-[#1E3A5F]">{notification.title}</strong>

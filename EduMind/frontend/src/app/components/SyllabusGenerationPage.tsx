@@ -1,184 +1,303 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Alert, Button, Chip, MenuItem, Paper, Select, TextField, Typography } from '@mui/material';
+import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router';
+import {
+  Alert, Button, Chip, MenuItem, Paper, Step, StepLabel, Stepper, TextField, Typography,
+} from '@mui/material';
 import { getSupabaseClient, hasSupabaseConfig } from '../supabase';
 
-type Week = { week: string; topics: string; exam?: boolean };
-type CO = { id: string; statement: string; alignment: string; weeks: string[]; evidence: string };
-type Lesson = { week: string; title: string; description: string; activities: string; outcomes: string; coAlignment: string; materials: string; deliverables: string; assessment: string };
+type TopicWeek = { week: number; topics: string; is_milestone: boolean };
 
-const seedOutcomes: CO[] = [
-  { id: 'C1', statement: 'Introduction to RPA and low-code platforms; design and build automation solutions across business applications', alignment: 'IT05, IT07, CS05, CS06', weeks: [], evidence: '' },
-  { id: 'C2', statement: 'Design and develop RPA solutions using low-code and rapid application development tools', alignment: 'IT05, IT07, CS05, CS06', weeks: [], evidence: '' },
-  { id: 'C3', statement: 'Automate business processes across web, desktop, and mobile platforms to improve efficiency', alignment: 'IT05, IT07, CS05, CS06', weeks: [], evidence: '' },
-  { id: 'C4', statement: 'Evaluate existing applications against end-user needs using given criteria', alignment: 'IT04, CS02', weeks: [], evidence: '' },
-  { id: 'C5', statement: 'Integrate RPA workflows with existing systems and contribute to digital transformation', alignment: 'IT05, IT07, CS05, CS06', weeks: [], evidence: '' },
-  { id: 'C6', statement: 'Implement common best practices in developing solutions', alignment: 'IT05, IT07, CS05, CS06', weeks: [], evidence: '' },
-];
+const INITIAL_WEEKS: TopicWeek[] = Array.from({ length: 14 }, (_, index) => ({
+  week: index + 1,
+  topics: '',
+  is_milestone: index === 6 || index === 13,
+}));
 
-const seedWeeks: Week[] = [
-  { week: 'W1', topics: 'Course overview and expectations; Introduction to RPA; low-code and no-code development' },
-  { week: 'W2', topics: 'Rapid Application Development tool; OutSystems overview and Service Studio' },
-  { week: 'W3', topics: 'Modeling data; Reactive UI development; Actions and flows' },
-  { week: 'W4', topics: 'Aggregates 101; Building screens with data' },
-  { week: 'W5', topics: 'Modeling data relationships; Data model integrity' },
-  { week: 'W6', topics: 'Project proposal development' },
-  { week: 'W7', topics: 'MIDTERM EXAMINATION', exam: true },
-  { week: 'W8', topics: 'Developing MVP application' },
-  { week: 'W9', topics: 'Technical design and documentation; implementing best practices' },
-  { week: 'W10', topics: 'OutSystems platform best practices; team collaboration' },
-  { week: 'W11', topics: 'Evaluate training course outcomes; implementing best practices' },
-  { week: 'W12', topics: 'Preparing pitch demo; MVP evaluation' },
-  { week: 'W13', topics: 'FINAL PROJECT PRESENTATION', exam: true },
-];
+const WORKFLOW_STEPS = ['Draft', 'Submitted for Peer Review', 'Pending ED Approval', 'Approved'];
 
 export default function SyllabusGenerationPage() {
-  const [documents, setDocuments] = useState<any[]>([]);
-  const [selected, setSelected] = useState('');
-  const [weeks, setWeeks] = useState<Week[]>(seedWeeks);
-  const [outcomes, setOutcomes] = useState<CO[]>(seedOutcomes);
-  const [lessons, setLessons] = useState<Lesson[]>([]);
+  const navigate = useNavigate();
+  const [course, setCourse] = useState({
+    code: '',
+    name: '',
+    description: '',
+    units: '3',
+    prerequisite: 'None',
+    section: '',
+    term: '',
+    academicYear: '',
+  });
+  const [weeks, setWeeks] = useState<TopicWeek[]>(INITIAL_WEEKS);
+  const [templateName, setTemplateName] = useState('');
+  const [templatePath, setTemplatePath] = useState('');
+  const [templateMimeType, setTemplateMimeType] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [accepted, setAccepted] = useState(false);
 
-  useEffect(() => {
-    if (!hasSupabaseConfig()) {
-      setDocuments([{ id: 'seed-rpasyst', title: 'RPASYST — RPA Systems' }]);
-      setSelected('seed-rpasyst');
+  const setCourseField = (field: keyof typeof course, value: string) => {
+    setCourse((current) => ({ ...current, [field]: value }));
+  };
+  const hasTopics = useMemo(() => weeks.every((week) => week.topics.trim()), [weeks]);
+
+  const uploadReferenceTemplate = async (file?: File) => {
+    if (!file) return;
+    const supported = new Set([
+      'application/pdf',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    ]);
+    if (!supported.has(file.type)) {
+      setError('Only PDF, DOCX, and PPTX templates are supported.');
       return;
     }
-    const client = getSupabaseClient();
-    void client.auth.getUser().then(async ({ data }) => {
-      if (!data.user) return;
-      const { data: rows } = await client.from('academic_documents').select('id,title,content,status').order('updated_at', { ascending: false });
-      const available = rows ?? [];
-      setDocuments(available);
-      if (available[0]) setSelected(available[0].id);
-    });
-  }, []);
-
-  useEffect(() => {
-    const doc = documents.find((item) => item.id === selected);
-    if (!doc?.content) return;
-    if (Array.isArray(doc.content.weeks)) setWeeks(doc.content.weeks);
-    if (Array.isArray(doc.content.courseOutcomes)) setOutcomes(doc.content.courseOutcomes);
-  }, [selected, documents]);
-
-  const uncovered = useMemo(() =>
-    outcomes.filter((outcome) => !outcome.weeks.length).map((outcome) => outcome.id),
-  [outcomes]);
+    if (!hasSupabaseConfig()) {
+      setError('Configure Supabase before uploading a reference template.');
+      return;
+    }
+    try {
+      const client = getSupabaseClient();
+      const { data: auth, error: authError } = await client.auth.getUser();
+      if (authError) throw authError;
+      if (!auth.user) throw new Error('Sign in before uploading a reference template.');
+      if (templatePath) await client.storage.from('resources').remove([templatePath]);
+      const filePath = `${auth.user.id}/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+      const { error: storageError } = await client.storage.from('resources').upload(filePath, file, {
+        contentType: file.type,
+        upsert: false,
+      });
+      if (storageError) throw storageError;
+      setTemplateName(file.name);
+      setTemplatePath(filePath);
+      setTemplateMimeType(file.type);
+      setError('');
+    } catch (uploadError) {
+      setError(uploadError instanceof Error ? uploadError.message : 'Reference template upload failed.');
+    }
+  };
 
   const generate = async () => {
-    setBusy(true);
     setError('');
-    setAccepted(false);
+    if (!hasSupabaseConfig()) {
+      setError('Supabase is not configured. Configure the VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY build variables.');
+      return;
+    }
+    if (!course.code.trim() || !course.name.trim() || !course.term.trim() || !hasTopics) {
+      setError('Enter the course code, name, term, and at least one topic for every week.');
+      return;
+    }
+
+    setBusy(true);
     try {
-      const client = hasSupabaseConfig() ? getSupabaseClient() : null;
-      const token = client ? (await client.auth.getSession()).data.session?.access_token : '';
+      const client = getSupabaseClient();
+      const { data: authData, error: authError } = await client.auth.getUser();
+      if (authError) throw authError;
+      if (!authData.user) throw new Error('Sign in before creating a syllabus.');
+      const { data: profile, error: profileError } = await client.from('profiles')
+        .select('institution_id')
+        .eq('auth_user_id', authData.user.id)
+        .single();
+      if (profileError) throw profileError;
+
+      const title = `${course.code.trim()} — ${course.name.trim()}`;
+      const initialContent = {
+        course: { ...course },
+        course_outcomes: [],
+        assessment_plan: [],
+        course_outline: weeks.map((item) => ({
+          week: item.week,
+          topics: item.topics.split('\n').map((topic) => topic.trim()).filter(Boolean),
+          is_milestone: item.is_milestone,
+          learning_activities: [],
+          learning_outcomes: [],
+          co_clo_aligned: [],
+          instructional_materials: [],
+          deliverables_outcomes: [],
+          assessment: [],
+        })),
+        reference_template_name: templateName || null,
+      };
+      const { data: draft, error: createError } = await client
+        .from('academic_documents')
+        .insert({
+          owner_id: authData.user.id,
+          institution_id: profile.institution_id,
+          title,
+          description: course.description,
+          document_type: 'syllabus',
+          status: 'draft',
+          content: initialContent,
+          metadata: { term: course.term, academic_year: course.academicYear, section: course.section },
+        })
+        .select('id')
+        .single();
+      if (createError) throw createError;
+
+      if (templatePath) {
+        const { data: profile, error: profileError } = await client.from('profiles')
+          .select('institution_id')
+          .eq('auth_user_id', authData.user.id)
+          .single();
+        if (profileError) throw profileError;
+        const { error: resourceError } = await client.from('resources').insert({
+          owner_id: authData.user.id,
+          institution_id: profile.institution_id,
+          attached_syllabus_id: draft.id,
+          title: templateName,
+          resource_type: 'Syllabus Template',
+          description: 'Reference syllabus template uploaded during draft creation',
+          storage_path: templatePath,
+          metadata: { mime_type: templateMimeType, original_name: templateName },
+        });
+        if (resourceError) throw resourceError;
+      }
+
+      const { data: sessionData } = await client.auth.getSession();
       const response = await fetch('/api/generate-syllabus', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessionData.session?.access_token ?? ''}`,
+        },
         body: JSON.stringify({
-          syllabusId: selected,
-          course: { code: 'RPASYST', name: 'RPA Systems', description: 'RPA and low-code systems for business process automation', units: '3', prerequisite: 'None' },
-          courseOutcomes: outcomes,
-          weeks,
+          syllabusId: draft.id,
+          course: {
+            code: course.code.trim(),
+            name: course.name.trim(),
+            description: course.description,
+            units: course.units,
+            prerequisite: course.prerequisite,
+            section: course.section,
+            term: `${course.term} ${course.academicYear}`.trim(),
+          },
+          courseOutcomes: [],
+          weeks: weeks.map((week) => ({
+            week: week.week,
+            topics: week.topics.split('\n').map((topic) => topic.trim()).filter(Boolean),
+            is_milestone: week.is_milestone,
+          })),
+          ...(templateName ? { referenceTemplateName: templateName } : {}),
         }),
       });
-      if (!response.ok) throw new Error((await response.json()).error || 'Generation failed');
-      const data = await response.json();
-      setOutcomes(data.courseOutcomes ?? outcomes);
-      setLessons(data.lessons ?? []);
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Syllabus generation failed.');
+
+      const generatedContent = {
+        ...initialContent,
+        ...result,
+        course: { ...course, term: `${course.term} ${course.academicYear}`.trim() },
+      };
+      const { error: saveError } = await client
+        .from('academic_documents')
+        .update({ content: generatedContent })
+        .eq('id', draft.id);
+      if (saveError) throw saveError;
+
+      const { error: revisionError } = await client.from('document_revisions').insert({
+        document_id: draft.id,
+        author_id: authData.user.id,
+        revision_number: 1,
+        content: generatedContent,
+        change_summary: 'Generated initial syllabus draft',
+      });
+      if (revisionError) throw revisionError;
+
+      navigate(`/syllabi/workspace/${draft.id}`, { replace: true });
     } catch (generationError) {
-      setError(generationError instanceof Error ? generationError.message : 'Generation failed');
+      setError(generationError instanceof Error ? generationError.message : 'Syllabus generation failed.');
     } finally {
       setBusy(false);
     }
   };
 
-  const saveRevision = async () => {
-    if (!accepted) return;
-    if (!hasSupabaseConfig()) {
-      setError('Revision saving requires Supabase configuration.');
-      return;
-    }
-    const client = getSupabaseClient();
-    const { data: auth } = await client.auth.getUser();
-    if (!auth.user) return;
-    const { data: revisions } = await client.from('document_revisions').select('revision_number').eq('document_id', selected).order('revision_number', { ascending: false }).limit(1);
-    const next = ((revisions?.[0]?.revision_number as number) ?? 0) + 1;
-    const { error: revisionError } = await client.from('document_revisions').insert({
-      document_id: selected,
-      author_id: auth.user.id,
-      revision_number: next,
-      content: { courseOutcomes: outcomes, weeks, lessons },
-      change_summary: 'Accepted Gemini syllabus generation draft',
-    });
-    if (revisionError) setError(revisionError.message);
-    else setError('Accepted values saved as a new revision.');
-  };
-
   return (
-    <div className="h-full overflow-y-auto bg-[#F8F9FA] px-6 py-6">
-      <div className="mx-auto max-w-7xl">
-        <Typography variant="h5" fontWeight={700}>Syllabus Generation</Typography>
-        <Typography variant="body2" color="text.secondary" mb={3}>AI output is advisory until you accept and save it.</Typography>
-        {error && <Alert severity={error.includes('saved') ? 'success' : 'error'} sx={{ mb: 2 }}>{error}</Alert>}
+    <div className="h-full overflow-y-auto bg-[#F8F9FA]">
+      <div className="border-b border-[#E2E8F0] bg-white px-8 py-4">
+        <Typography variant="h5" fontWeight={700}>New Syllabus &amp; AI Generator</Typography>
+        <Typography variant="body2" color="text.secondary">
+          Create a draft syllabus, generate its course outcomes and weekly course outline, then review it in the workspace.
+        </Typography>
+      </div>
+      <div className="mx-auto max-w-7xl px-6 py-6">
+        {error && <Alert severity="error" sx={{ mb: 3 }}>{error}</Alert>}
         <Paper sx={{ p: 3, mb: 3 }}>
-          <Typography fontWeight={700} mb={2}>Select syllabus</Typography>
-          <Select fullWidth size="small" value={selected} onChange={(e) => setSelected(e.target.value)}>
-            {documents.map((doc) => <MenuItem key={doc.id} value={doc.id}>{doc.title}</MenuItem>)}
-          </Select>
+          <Typography variant="subtitle2" color="text.secondary" mb={2}>Workflow</Typography>
+          <Stepper activeStep={0} alternativeLabel>
+            {WORKFLOW_STEPS.map((step) => <Step key={step}><StepLabel>{step}</StepLabel></Step>)}
+          </Stepper>
         </Paper>
 
-        <Paper sx={{ p: 3, mb: 3 }}>
-          <Typography fontWeight={700} mb={2}>Weekly topics</Typography>
-          {weeks.map((week, index) => (
-            <div key={week.week} className="grid gap-2 border-b py-3 md:grid-cols-[70px_1fr_140px]">
-              <Chip label={week.week} />
-              <TextField size="small" value={week.topics} onChange={(e) => setWeeks((rows) => rows.map((row, i) => i === index ? { ...row, topics: e.target.value } : row))} />
-              <Button size="small" onClick={() => setWeeks((rows) => rows.map((row, i) => i === index ? { ...row, exam: !row.exam } : row))}>{week.exam ? 'Remove milestone' : 'Mark milestone'}</Button>
-            </div>
-          ))}
-          <div className="flex gap-2 mt-3">
-            <Button variant="outlined" onClick={() => setWeeks((rows) => [...rows, { week: `W${rows.length + 1}`, topics: '' }])}>Add week</Button>
-          </div>
-        </Paper>
-
-        <div className="flex gap-3 mb-3">
-          <Button variant="contained" disabled={busy} onClick={generate}>{busy ? 'Generating…' : 'Generate'}</Button>
-          {lessons.length > 0 && <Button variant="outlined" onClick={() => setAccepted(true)}>{accepted ? 'Accepted for review' : 'Accept generated draft'}</Button>}
-          {accepted && <Button variant="contained" color="success" onClick={saveRevision}>Save to syllabus</Button>}
-        </div>
-
-        {uncovered.length > 0 && (
-          <Alert severity="warning" sx={{ mb: 3 }}>
-            Uncovered course outcomes: {uncovered.join(', ')}. <Button size="small" onClick={generate}>Regenerate uncovered weeks</Button>
-          </Alert>
-        )}
-
-        <Paper sx={{ p: 3, mb: 3, overflowX: 'auto' }}>
-          <Typography fontWeight={700} mb={2}>Course Outcomes</Typography>
-          <table className="w-full text-sm">
-            <thead><tr className="border-b"><th className="p-2 text-left">CO ID</th><th className="p-2 text-left">Statement</th><th className="p-2 text-left">Graduate Outcomes</th><th className="p-2 text-left">Weeks</th><th className="p-2 text-left">Evidence</th></tr></thead>
-            <tbody>{outcomes.map((co) => <tr key={co.id} className="border-b"><td className="p-2">{co.id}</td><td className="p-2">{co.statement}</td><td className="p-2">{co.alignment}</td><td className="p-2">{co.weeks.join(', ') || 'Uncovered'}</td><td className="p-2">{co.evidence || '—'}</td></tr>)}</tbody>
-          </table>
-        </Paper>
-
-        {lessons.length > 0 && (
+        <div className="grid gap-5 lg:grid-cols-2">
           <Paper sx={{ p: 3 }}>
-            <Typography fontWeight={700} mb={2}>Lesson plan roadmap</Typography>
-            {lessons.map((lesson) => (
-              <div key={lesson.week} className="border-l-4 border-[#1E3A5F] pl-4 py-3 mb-3">
-                <Typography fontWeight={700}>{lesson.week} — {lesson.title}</Typography>
-                <Typography variant="body2">{lesson.description}</Typography>
-                <Typography variant="caption" display="block">Activities: {lesson.activities}</Typography>
-                <Typography variant="caption" display="block">CO: {lesson.coAlignment}</Typography>
-                <Typography variant="caption" display="block">Materials (suggested, verify before use): {lesson.materials}</Typography>
-              </div>
-            ))}
+            <Typography variant="h6" fontWeight={700} mb={2}>Course Information</Typography>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <TextField label="Subject Code" value={course.code} onChange={(e) => setCourseField('code', e.target.value)} />
+              <TextField label="Course Name" value={course.name} onChange={(e) => setCourseField('name', e.target.value)} />
+              <TextField label="Section" value={course.section} onChange={(e) => setCourseField('section', e.target.value)} />
+              <TextField label="Units" type="number" value={course.units} onChange={(e) => setCourseField('units', e.target.value)} />
+              <TextField label="Term" value={course.term} onChange={(e) => setCourseField('term', e.target.value)} />
+              <TextField label="Academic Year" value={course.academicYear} onChange={(e) => setCourseField('academicYear', e.target.value)} />
+              <TextField label="Prerequisite" value={course.prerequisite} onChange={(e) => setCourseField('prerequisite', e.target.value)} />
+              <TextField label="Course Description" multiline minRows={2} value={course.description} onChange={(e) => setCourseField('description', e.target.value)} />
+            </div>
+            <div className="mt-4 rounded-lg border border-dashed border-slate-300 p-4">
+              <Typography fontWeight={600} mb={1}>Reference syllabus template (optional)</Typography>
+              <input
+                type="file"
+                accept=".pdf,.docx,.pptx"
+                onChange={(event) => void uploadReferenceTemplate(event.target.files?.[0])}
+              />
+              {templateName && <Chip label={templateName} onDelete={() => {
+                if (templatePath && hasSupabaseConfig()) void getSupabaseClient().storage.from('resources').remove([templatePath]);
+                setTemplateName('');
+                setTemplatePath('');
+                setTemplateMimeType('');
+              }} sx={{ mt: 1 }} />}
+              <Typography variant="caption" display="block" color="text.secondary" mt={1}>
+                Stored privately in Supabase Storage. Template content extraction is not yet enabled.
+              </Typography>
+            </div>
+            <div className="mt-4 rounded-lg bg-slate-50 p-4">
+              <Typography fontWeight={600} mb={1}>Metadata Preview</Typography>
+              <Typography variant="body2">{course.code || 'Subject Code'} · {course.name || 'Course Name'}</Typography>
+              <Typography variant="body2">{course.units || '—'} units · {course.prerequisite || 'No prerequisite'}</Typography>
+              <Typography variant="body2">{course.term} {course.academicYear} · Section {course.section || '—'}</Typography>
+              {templateName && <Typography variant="body2">Template: {templateName}</Typography>}
+            </div>
           </Paper>
-        )}
+
+          <Paper sx={{ p: 3 }}>
+            <div className="mb-3 flex items-center justify-between">
+              <div>
+                <Typography variant="h6" fontWeight={700}>Course Outline Topics</Typography>
+                <Typography variant="caption" color="text.secondary">Enter one topic per line; mark examination or presentation milestones.</Typography>
+              </div>
+              <Button variant="outlined" size="small" onClick={() => setWeeks((items) => [...items, { week: items.length + 1, topics: '', is_milestone: false }])}>Add week</Button>
+            </div>
+            <div className="max-h-[620px] space-y-3 overflow-y-auto pr-1">
+              {weeks.map((week, index) => (
+                <div key={week.week} className="grid gap-2 rounded-lg border border-slate-200 p-3 sm:grid-cols-[70px_1fr]">
+                  <div className="flex flex-col gap-2">
+                    <Chip label={`Week ${week.week}`} />
+                    <Button size="small" onClick={() => setWeeks((items) => items.map((item, i) => i === index ? { ...item, is_milestone: !item.is_milestone } : item))}>
+                      {week.is_milestone ? 'Remove milestone' : 'Mark milestone'}
+                    </Button>
+                  </div>
+                  <TextField
+                    multiline
+                    minRows={2}
+                    label="Topics"
+                    placeholder={week.is_milestone ? 'Midterm examination / Final project presentation' : 'Enter weekly topics'}
+                    value={week.topics}
+                    onChange={(event) => setWeeks((items) => items.map((item, i) => i === index ? { ...item, topics: event.target.value } : item))}
+                  />
+                </div>
+              ))}
+            </div>
+            <Button fullWidth variant="contained" onClick={generate} disabled={busy} sx={{ mt: 3, minHeight: 48, textTransform: 'none' }}>
+              {busy ? 'Creating draft and generating…' : 'Generate Syllabus'}
+            </Button>
+          </Paper>
+        </div>
       </div>
     </div>
   );

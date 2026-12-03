@@ -23,21 +23,21 @@ import HelpButton from "./components/HelpButton";
 import PageFooter from "./components/PageFooter";
 import SyllabiTabs from "./components/SyllabiTabs";
 import EnterpriseFacultyDashboard from "./components/EnterpriseFacultyDashboard";
-import SyllabusSubmission from "./components/SyllabusSubmission";
-import PeerReviewScreen from "./components/PeerReviewScreen";
 import ActivityBank from "./components/ActivityBank";
 import AdminPanel from "./components/AdminPanel";
 import VersionHistory from "./components/VersionHistory";
 import CrossSectionMonitor from "./components/CrossSectionMonitor";
 import EDDashboard from "./components/EDDashboard";
-import SyllabusApprovalED from "./components/SyllabusApprovalED";
 import AnalyticsDashboard from "./components/AnalyticsDashboard";
 import AISubjectSession from "./components/AISubjectSession";
 import SyllabusGenerationPage from "./components/SyllabusGenerationPage";
+import SyllabusWorkspace from "./components/SyllabusWorkspace";
+import NotificationsPage from "./components/NotificationsPage";
+import SystemAdminDashboard from "./components/SystemAdminDashboard";
 import { getSupabaseClient, hasSupabaseConfig } from "./supabase";
 import { authenticateLocalDemo } from "./demoAuth";
 
-type EnterpriseRole = "faculty" | "executive_director" | "admin";
+type EnterpriseRole = "faculty" | "executive_director" | "admin" | "system_admin";
 type IndividualPlan = "free" | "pro" | "pro_plus";
 const localDemoEnabled =
   import.meta.env.DEV &&
@@ -50,7 +50,6 @@ const SYLLABUS_PAGE_ROUTES: Record<string, string> = {
   "activity-bank": "/syllabi/activity-bank",
   "ai-session": "/syllabi/ai-sessions",
   collaboration: "/syllabi/collaboration",
-  "syllabus-generation": "/syllabi/generate",
   "shared-with-me": "/syllabi/shared",
   "notifications": "/notifications",
 };
@@ -63,7 +62,7 @@ interface UserProfile {
   auth_user_id: string;
   full_name: string;
   username?: string;
-  role: "Educator" | "Reviewer" | "Admin";
+  role: "Educator" | "Reviewer" | "Admin" | "System Admin";
 }
 
 function getErrorMessage(error: unknown): string {
@@ -118,6 +117,10 @@ function AppShell() {
     const routePage = SYLLABUS_ROUTE_PAGES[location.pathname];
     if (routePage) {
       setCurrentPage(routePage);
+    } else if (location.pathname.startsWith("/syllabi/workspace/")) {
+      setCurrentPage("syllabus-workspace");
+    } else if (location.pathname === "/syllabi/generate") {
+      setCurrentPage("submit-syllabus");
     } else if (location.pathname === "/dashboard") {
       const state = location.state as { page?: string } | null;
       setCurrentPage(state?.page ?? "dashboard");
@@ -125,6 +128,12 @@ function AppShell() {
   }, [location.pathname, location.state]);
 
   const navigateToPage = (page: string) => {
+    if (page.startsWith("open-syllabus:")) {
+      const syllabusId = page.slice("open-syllabus:".length);
+      setCurrentPage("syllabus-workspace");
+      navigate(`/syllabi/workspace/${syllabusId}`);
+      return;
+    }
     const destinationPage =
       page === "my-syllabi"
         ? "submit-syllabus"
@@ -585,33 +594,39 @@ function AppShell() {
     const enterpriseRole: EnterpriseRole =
       activeProfile.role === "Admin"
         ? "admin"
+        : activeProfile.role === "System Admin"
+          ? "system_admin"
         : activeProfile.role === "Reviewer"
           ? "executive_director"
           : "faculty";
 
     const renderEnterprisePage = () => {
       if (enterpriseRole === "admin") return <AdminPanel currentPage={currentPage} />;
+      if (enterpriseRole === "system_admin") return <SystemAdminDashboard />;
 
       if (enterpriseRole === "executive_director") {
         switch (currentPage) {
           case "pending-approvals":
             return <EDDashboard userName={userName} onNavigate={setCurrentPage} />;
+          case "review-queue":
+            return <EDDashboard userName={userName} onNavigate={setCurrentPage} />;
           case "ed-approval":
-            return <SyllabusApprovalED />;
+            return <EDDashboard userName={userName} onNavigate={setCurrentPage} />;
           case "version-history":
             return <VersionHistory />;
           case "cross-section":
             return <CrossSectionMonitor />;
           case "analytics":
             return <AnalyticsDashboard />;
-          case "syllabus-generation":
+          case "my-syllabi":
+          case "submit-syllabus":
             return <SyllabusGenerationPage />;
-          case "review-queue":
-            return <PeerReviewScreen />;
+          case "syllabus-workspace":
+            return <SyllabusWorkspace syllabusId={location.pathname.split("/")[3] ?? ""} />;
           case "shared-with-me":
             return <CollaborationsPage />;
           case "notifications":
-            return <EnterpriseFacultyDashboard userName={userName} onNavigate={navigateToPage} />;
+            return <NotificationsPage />;
           case "repository":
             return <ActivityBank />;
           case "ai-session":
@@ -622,12 +637,12 @@ function AppShell() {
       }
 
       switch (currentPage) {
-        case "syllabus-generation":
-          return <SyllabusGenerationPage />;
+        case "syllabus-workspace":
+          return <SyllabusWorkspace syllabusId={location.pathname.split("/")[3] ?? ""} />;
         case "shared-with-me":
           return <CollaborationsPage />;
         case "notifications":
-          return <EnterpriseFacultyDashboard userName={userName} onNavigate={navigateToPage} />;
+          return <NotificationsPage />;
         case "my-workspace":
           return (
             <IndividualDashboard
@@ -638,7 +653,7 @@ function AppShell() {
           );
         case "my-syllabi":
         case "submit-syllabus":
-          return <SyllabusSubmission />;
+          return <SyllabusGenerationPage />;
         case "lesson-plans":
           return <LessonPlanBuilder />;
         case "roadmap":
@@ -648,7 +663,7 @@ function AppShell() {
         case "library":
           return <ActivityBank />;
         case "peer-review":
-          return <PeerReviewScreen />;
+          return <EDDashboard userName={userName} onNavigate={setCurrentPage} />;
         case "ai-session":
           return <AIKnowledgeSession />;
         case "activity-bank":
@@ -785,6 +800,10 @@ function AppShell() {
             <Navigate to="/login" replace state={{ from: location.pathname }} />
           )
         }
+      />
+      <Route
+        path="/notifications"
+        element={isAuthenticated ? renderAuthenticatedApp() : <Navigate to="/login" replace />}
       />
       <Route path="/lesson-plans" element={<Navigate to="/syllabi/lesson-plans" replace />} />
       <Route path="/activity-bank" element={<Navigate to="/syllabi/activity-bank" replace />} />

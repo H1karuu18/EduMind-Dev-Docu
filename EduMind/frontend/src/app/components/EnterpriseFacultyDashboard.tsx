@@ -1,127 +1,130 @@
-import { Card, CardContent, CardActions, Button, Typography, Box, Chip, Alert } from '@mui/material';
-import { Clock, AlertCircle, Star } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  Alert, Button, Card, CardActions, CardContent, Chip, CircularProgress, Typography,
+} from '@mui/material';
+import { AlertCircle, Clock, FilePlus2, FileText } from 'lucide-react';
+import { getSupabaseClient, hasSupabaseConfig } from '../supabase';
+
+interface DocumentRow {
+  id: string;
+  title: string;
+  description: string | null;
+  status: string;
+  updated_at: string;
+  content: { course?: { code?: string; term?: string; section?: string } } | null;
+}
 
 interface EnterpriseFacultyDashboardProps {
   userName: string;
   onNavigate: (page: string) => void;
 }
 
-const SUBJECTS = [
-  { code: 'MNTSDEV', name: 'Systems Analysis and Design', term: 'T1 AY 2026–2027', section: 'A', submissionStatus: 'In Review' },
-  { code: 'CS201', name: 'Data Structures and Algorithms', term: 'T1 AY 2026–2027', section: 'B', submissionStatus: 'Approved' },
-  { code: 'CS301', name: 'Database Management Systems', term: 'T1 AY 2026–2027', section: 'A', submissionStatus: 'Draft' },
-  { code: 'CS401', name: 'Software Engineering', term: 'T1 AY 2026–2027', section: 'C', submissionStatus: 'Submitted' },
-];
-
-const STATUS_COLORS: Record<string, 'default' | 'warning' | 'success' | 'info' | 'error'> = {
-  Draft: 'default', Submitted: 'info', 'In Review': 'warning', Approved: 'success', Returned: 'error',
+const statusColor = (status: string): 'default' | 'warning' | 'success' | 'info' | 'error' => {
+  if (status === 'approved') return 'success';
+  if (status === 'submitted' || status === 'in_review') return 'info';
+  if (status === 'returned') return 'error';
+  return 'default';
 };
 
-const RECENT_ACTIVITY = [
-  { text: 'You submitted MNTSDEV syllabus for peer review.', time: '2026-09-21 10:32 AM' },
-  { text: 'Dr. Reyes approved your CS201 peer review.', time: '2026-09-21 09:15 AM' },
-  { text: 'New recommendation added for CS301 — Week 4.', time: '2026-09-20 04:00 PM' },
-  { text: 'CS401 syllabus returned for revision by ED.', time: '2026-09-20 02:45 PM' },
-];
-
 export default function EnterpriseFacultyDashboard({ userName, onNavigate }: EnterpriseFacultyDashboardProps) {
+  const [documents, setDocuments] = useState<DocumentRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  const load = useCallback(async () => {
+    if (!hasSupabaseConfig()) {
+      setError('Supabase is not configured for this deployment.');
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setError('');
+    const client = getSupabaseClient();
+    const [documentsResult, authResult] = await Promise.all([
+      client.from('academic_documents').select('id,title,description,status,updated_at,content').order('updated_at', { ascending: false }),
+      client.auth.getUser(),
+    ]);
+    if (documentsResult.error) setError(documentsResult.error.message);
+    else setDocuments((documentsResult.data as DocumentRow[]) ?? []);
+    if (!authResult.error && authResult.data.user) {
+      const { count } = await client.from('notifications')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', authResult.data.user.id)
+        .eq('read', false);
+      setUnreadCount(count ?? 0);
+    }
+    setLoading(false);
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const counts = {
+    submitted: documents.filter((document) => ['submitted', 'in_review'].includes(document.status)).length,
+    approved: documents.filter((document) => document.status === 'approved').length,
+    drafts: documents.filter((document) => ['draft', 'returned'].includes(document.status)).length,
+  };
+
   return (
     <div className="h-full overflow-y-auto bg-[#F8F9FA]">
       <div className="border-b border-[#E2E8F0] bg-white px-4 py-4 sm:px-8">
-        <div className="mx-auto max-w-7xl">
-          <Typography variant="h6" sx={{ fontWeight: 700, color: '#1A202C' }}>
-            Good morning, {userName}
-          </Typography>
+        <div className="mx-auto flex max-w-7xl items-center justify-between">
+          <Typography variant="h6" fontWeight={700}>Welcome, {userName}</Typography>
+          <Button variant="contained" startIcon={<FilePlus2 size={16} />} onClick={() => onNavigate('submit-syllabus')}>New Syllabus</Button>
         </div>
       </div>
-
       <div className="mx-auto max-w-7xl px-4 py-6 sm:px-8">
-        {/* Alert banner */}
-        <Alert severity="warning" sx={{ borderRadius: '8px', mb: 4 }}>
-          <strong>2 syllabi require your peer review</strong> — due in 3 days.{' '}
-          <button onClick={() => onNavigate('peer-review')} className="underline text-[#744210]">Review now</button>
-        </Alert>
+        {error && <Alert severity="error" sx={{ mb: 3 }} action={<Button color="inherit" size="small" onClick={() => void load()}>Retry</Button>}>{error}</Alert>}
+        {!error && unreadCount > 0 && (
+          <Alert severity="info" sx={{ mb: 3 }} icon={<AlertCircle />}>
+            You have {unreadCount} unread notification{unreadCount === 1 ? '' : 's'}.
+            <Button size="small" onClick={() => onNavigate('notifications')}>View notifications</Button>
+          </Alert>
+        )}
 
-        {/* Summary Cards */}
-        <div className="grid grid-cols-1 gap-4 mb-8 sm:grid-cols-3">
+        <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
           {[
-            { label: 'Pending Peer Reviews', value: 2, color: '#D69E2E', icon: AlertCircle, action: () => onNavigate('peer-review') },
-            { label: 'Syllabi Approved', value: 1, color: '#38A169', icon: Star, action: () => onNavigate('my-syllabi') },
-            { label: 'Syllabi Pending', value: 2, color: '#2B6CB0', icon: Clock, action: () => onNavigate('my-syllabi') },
-          ].map(card => {
-            const Icon = card.icon;
-            return (
-              <Card key={card.label} sx={{ borderRadius: '8px', border: '1px solid #E2E8F0', boxShadow: 'none' }}>
-                <CardContent sx={{ pb: 1 }}>
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <Typography variant="h4" sx={{ fontWeight: 800, color: card.color }}>{card.value}</Typography>
-                      <Typography variant="caption" sx={{ color: '#718096' }}>{card.label}</Typography>
-                    </div>
-                    <div className="w-9 h-9 rounded-lg flex items-center justify-center" style={{ backgroundColor: `${card.color}15` }}>
-                      <Icon className="w-4.5 h-4.5" style={{ color: card.color }} />
-                    </div>
-                  </div>
-                </CardContent>
-                <CardActions sx={{ pt: 0 }}>
-                  <Button size="small" onClick={card.action} sx={{ textTransform: 'none', fontSize: '0.7rem' }}>View</Button>
-                </CardActions>
-              </Card>
-            );
-          })}
-        </div>
-
-        {/* Upcoming Deadline banner */}
-        <div className="bg-[#EBF0F8] border border-[#1E3A5F]/20 rounded-xl px-5 py-3 mb-6 flex items-center gap-3">
-          <Clock className="w-4 h-4 text-[#1E3A5F]" />
-          <Typography variant="body2" sx={{ color: '#1E3A5F' }}>
-            <strong>Upcoming Deadline:</strong> T1 Syllabus Submission — 5 days remaining
-          </Typography>
-        </div>
-
-        {/* My Subjects */}
-        <div className="flex items-center justify-between mb-4">
-          <Typography variant="h6" sx={{ fontWeight: 700, color: '#1A202C' }}>My Subjects This Term</Typography>
-          <Button
-            variant="contained" size="small"
-            onClick={() => onNavigate('submit-syllabus')}
-            sx={{ bgcolor: '#1E3A5F', textTransform: 'none', borderRadius: '8px', '&:hover': { bgcolor: '#162d4a' } }}
-          >
-            Submit New Syllabus
-          </Button>
-        </div>
-        <div className="grid grid-cols-1 gap-4 mb-8 md:grid-cols-2">
-          {SUBJECTS.map(sub => (
-            <Card key={sub.code} sx={{ borderRadius: '8px', border: '1px solid #E2E8F0', boxShadow: 'none' }}>
-              <CardContent className="pb-2">
-                <div className="flex items-start justify-between mb-1">
-                  <div>
-                    <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#1E3A5F' }}>{sub.code}</Typography>
-                    <Typography variant="body2" sx={{ color: '#4A5568' }}>{sub.name}</Typography>
-                    <Typography variant="caption" sx={{ color: '#718096' }}>{sub.term} · Section {sub.section}</Typography>
-                  </div>
-                  <Chip label={sub.submissionStatus} size="small" color={STATUS_COLORS[sub.submissionStatus]} />
-                </div>
-              </CardContent>
-              <CardActions>
-                <Button size="small" onClick={() => onNavigate('ai-session')} sx={{ textTransform: 'none', fontSize: '0.75rem' }}>Open AI Session</Button>
-                <Button size="small" onClick={() => onNavigate('my-syllabi')} sx={{ textTransform: 'none', fontSize: '0.75rem' }}>View Syllabus</Button>
-              </CardActions>
+            { label: 'Submitted for review', value: counts.submitted },
+            { label: 'Approved', value: counts.approved },
+            { label: 'Drafts and returned', value: counts.drafts },
+          ].map((item) => (
+            <Card key={item.label} variant="outlined">
+              <CardContent><Typography variant="h4" fontWeight={800}>{loading ? '—' : item.value}</Typography><Typography variant="body2" color="text.secondary">{item.label}</Typography></CardContent>
             </Card>
           ))}
         </div>
 
-        {/* Recent Activity */}
-        <Typography variant="h6" sx={{ fontWeight: 700, mb: 2 }}>Recent Activity</Typography>
-        <div className="bg-white rounded-xl border border-[#E2E8F0] overflow-hidden">
-          {RECENT_ACTIVITY.map((item, i) => (
-            <div key={i} className={`flex items-center gap-3 px-5 py-3.5 ${i !== RECENT_ACTIVITY.length - 1 ? 'border-b border-[#E2E8F0]' : ''}`}>
-              <div className="w-2 h-2 rounded-full bg-[#1E3A5F] shrink-0" />
-              <Typography variant="body2" sx={{ flex: 1, color: '#4A5568' }}>{item.text}</Typography>
-              <Typography variant="caption" sx={{ color: '#718096' }}>{item.time}</Typography>
-            </div>
-          ))}
+        <div className="mb-4 flex items-center justify-between">
+          <Typography variant="h6" fontWeight={700}>My Syllabi</Typography>
+          <Button startIcon={<Clock size={16} />} onClick={() => onNavigate('notifications')}>Alerts{unreadCount ? ` (${unreadCount})` : ''}</Button>
         </div>
+
+        {loading ? (
+          <div className="flex justify-center p-12"><CircularProgress /></div>
+        ) : documents.length === 0 ? (
+          <Card variant="outlined"><CardContent className="py-12 text-center"><FileText className="mx-auto mb-3 text-slate-400" /><Typography>No documents yet.</Typography></CardContent></Card>
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2">
+            {documents.map((document) => (
+              <Card key={document.id} variant="outlined">
+                <CardContent>
+                  <div className="mb-2 flex items-start justify-between gap-2">
+                    <Typography fontWeight={700}>{document.content?.course?.code || document.title}</Typography>
+                    <Chip size="small" label={document.status.replace('_', ' ')} color={statusColor(document.status)} />
+                  </div>
+                  <Typography variant="body2">{document.title}</Typography>
+                  {document.description && <Typography variant="body2" color="text.secondary" mt={1}>{document.description}</Typography>}
+                  <Typography variant="caption" color="text.secondary" display="block" mt={1}>
+                    Updated {new Date(document.updated_at).toLocaleString()}
+                    {document.content?.course?.term ? ` · ${document.content.course.term}` : ''}
+                    {document.content?.course?.section ? ` · Section ${document.content.course.section}` : ''}
+                  </Typography>
+                </CardContent>
+                <CardActions><Button size="small" onClick={() => onNavigate(`open-syllabus:${document.id}`)}>Open workspace</Button></CardActions>
+              </Card>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

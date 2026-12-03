@@ -9,6 +9,7 @@ import {
 } from '@mui/material';
 import { BookOpen, Building2, Chrome, Eye, EyeOff } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { LOCAL_DEMO_ACCOUNTS } from '../demoAuth';
 
 type OAuthProvider = 'google' | 'azure';
 
@@ -45,6 +46,7 @@ function getUsernameError(value: string) {
 
 export default function PublicLogin({
   onSignIn,
+  onDemoSignIn,
   onSignOut,
   onPasswordSignIn,
   onRegister,
@@ -221,6 +223,19 @@ export default function PublicLogin({
                     <Alert severity="info" sx={{ mb: 2, borderRadius: '8px' }}>
                       These presentation-only credentials are local to this development server and do not use Supabase.
                     </Alert>
+                    <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {LOCAL_DEMO_ACCOUNTS.map((account) => (
+                        <Button
+                          key={account.email}
+                          variant="outlined"
+                          disabled={loading || !onDemoSignIn}
+                          onClick={() => onDemoSignIn?.(account.email, account.password)}
+                          sx={{ justifyContent: 'flex-start', textTransform: 'none' }}
+                        >
+                          {account.role} · {account.email}
+                        </Button>
+                      ))}
+                    </div>
                   </>
                 )}
 
