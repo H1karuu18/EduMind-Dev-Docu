@@ -21,6 +21,7 @@ import CollaborationsPage from "./components/CollaborationsPage";
 import TopNavigation from "./components/TopNavigation";
 import HelpButton from "./components/HelpButton";
 import PageFooter from "./components/PageFooter";
+import SyllabiTabs from "./components/SyllabiTabs";
 import EnterpriseFacultyDashboard from "./components/EnterpriseFacultyDashboard";
 import SyllabusSubmission from "./components/SyllabusSubmission";
 import PeerReviewScreen from "./components/PeerReviewScreen";
@@ -40,6 +41,19 @@ type IndividualPlan = "free" | "pro" | "pro_plus";
 const localDemoEnabled =
   import.meta.env.DEV &&
   import.meta.env.VITE_ENABLE_DEMO_LOGIN === "true";
+
+const SYLLABUS_PAGE_ROUTES: Record<string, string> = {
+  "my-syllabi": "/syllabi",
+  "submit-syllabus": "/syllabi/new",
+  "lesson-plans": "/syllabi/lesson-plans",
+  "activity-bank": "/syllabi/activity-bank",
+  "ai-session": "/syllabi/ai-sessions",
+  collaboration: "/syllabi/collaboration",
+};
+
+const SYLLABUS_ROUTE_PAGES: Record<string, string> = Object.fromEntries(
+  Object.entries(SYLLABUS_PAGE_ROUTES).map(([page, route]) => [route, page]),
+);
 
 interface UserProfile {
   auth_user_id: string;
@@ -85,7 +99,9 @@ function AppShell() {
   const [authError, setAuthError] = useState("");
   const [authMessage, setAuthMessage] = useState("");
   const [individualPlan] = useState<IndividualPlan>("free");
-  const [currentPage, setCurrentPage] = useState("dashboard");
+  const [currentPage, setCurrentPage] = useState(
+    () => SYLLABUS_ROUTE_PAGES[location.pathname] ?? "dashboard",
+  );
   const currentUserId = useRef<string | null>(null);
   // Keep the latest router values in refs so the auth subscription is created
   // once instead of being torn down and re-run on every navigation.
@@ -94,9 +110,30 @@ function AppShell() {
   pathnameRef.current = location.pathname;
   navigateRef.current = navigate;
 
+  useEffect(() => {
+    const routePage = SYLLABUS_ROUTE_PAGES[location.pathname];
+    if (routePage) {
+      setCurrentPage(routePage);
+    } else if (location.pathname === "/dashboard") {
+      const state = location.state as { page?: string } | null;
+      setCurrentPage(state?.page ?? "dashboard");
+    }
+  }, [location.pathname, location.state]);
+
   const navigateToPage = (page: string) => {
-    setCurrentPage(page);
-    navigate("/dashboard");
+    const destinationPage =
+      page === "my-syllabi"
+        ? "submit-syllabus"
+        : page === "collaborations"
+          ? "collaboration"
+          : page;
+    setCurrentPage(destinationPage);
+    const route = SYLLABUS_PAGE_ROUTES[destinationPage];
+    if (route) {
+      navigate(route);
+    } else {
+      navigate("/dashboard", { state: { page: destinationPage } });
+    }
   };
 
   const isAuthenticated = Boolean(session || demoProfile);
@@ -618,7 +655,12 @@ function AppShell() {
           userName={userName}
           onLogout={handleLogout}
         />
-        <main className="min-h-screen pt-16 pb-10">{renderEnterprisePage()}</main>
+        <main className="min-h-screen pt-16 pb-10">
+          {enterpriseRole === "faculty" && SYLLABUS_PAGE_ROUTES[currentPage] && (
+            <SyllabiTabs currentPage={currentPage} onNavigate={navigateToPage} />
+          )}
+          {renderEnterprisePage()}
+        </main>
         <HelpButton />
         <PageFooter />
       </div>
@@ -718,6 +760,18 @@ function AppShell() {
           )
         }
       />
+      <Route
+        path="/syllabi/*"
+        element={
+          isAuthenticated ? (
+            renderAuthenticatedApp()
+          ) : (
+            <Navigate to="/login" replace state={{ from: location.pathname }} />
+          )
+        }
+      />
+      <Route path="/lesson-plans" element={<Navigate to="/syllabi/lesson-plans" replace />} />
+      <Route path="/activity-bank" element={<Navigate to="/syllabi/activity-bank" replace />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

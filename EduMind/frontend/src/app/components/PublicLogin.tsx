@@ -1,12 +1,13 @@
 import {
   Alert,
   Button,
+  CircularProgress,
   IconButton,
   InputAdornment,
   TextField,
   Typography,
 } from '@mui/material';
-import { BookOpen, Building2, Chrome, Eye, EyeOff, Mail } from 'lucide-react';
+import { BookOpen, Building2, Chrome, Eye, EyeOff } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 type OAuthProvider = 'google' | 'azure';
@@ -44,7 +45,6 @@ function getUsernameError(value: string) {
 
 export default function PublicLogin({
   onSignIn,
-  onDemoSignIn,
   onSignOut,
   onPasswordSignIn,
   onRegister,
@@ -129,29 +129,6 @@ export default function PublicLogin({
     setConfirmPassword('');
     onClearMessages?.();
     onNavigate?.(register ? '/signup' : '/login');
-  };
-
-  const handleDemoSubmit = () => {
-    const trimmedEmail = email.trim();
-    if (!trimmedEmail) {
-      setFormError('Please enter your email address.');
-      return;
-    }
-    if (!isValidEmail(trimmedEmail)) {
-      setFormError('Please enter a valid email address.');
-      return;
-    }
-    if (!password) {
-      setFormError('Please enter your password.');
-      return;
-    }
-    if (!onDemoSignIn) {
-      setFormError('Demo sign-in is not available right now.');
-      return;
-    }
-
-    setFormError('');
-    onDemoSignIn(trimmedEmail, password);
   };
 
   return (
@@ -242,107 +219,92 @@ export default function PublicLogin({
                   </>
                 )}
 
-                {(onPasswordSignIn || onRegister || onDemoSignIn) && (
+                {(onPasswordSignIn || onRegister) && (
                   <>
-                    <div className="my-5 flex items-center gap-3">
-                      <span className="h-px flex-1 bg-[#E2E8F0]" />
-                      <Typography variant="caption" sx={{ color: '#718096' }}>or</Typography>
-                      <span className="h-px flex-1 bg-[#E2E8F0]" />
-                    </div>
-
-                    <TextField
-                      fullWidth
-                      label="Email address"
-                      type="email"
-                      autoComplete="username"
-                      value={email}
-                      onChange={(event) => {
-                        setEmail(event.target.value);
-                        if (formError) setFormError('');
+                    <form
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        handleSubmit();
                       }}
-                      sx={{ mb: 2 }}
-                    />
-                    <TextField
-                      fullWidth
-                      label="Password"
-                      type={showPassword ? 'text' : 'password'}
-                      autoComplete="current-password"
-                      value={password}
-                      onChange={(event) => {
-                        setPassword(event.target.value);
-                        if (formError) setFormError('');
-                      }}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter' && !loading) handleSubmit();
-                      }}
-                      InputProps={{
-                        endAdornment: (
-                          <InputAdornment position="end">
-                            <IconButton
-                              aria-label="Toggle password visibility"
-                              onClick={() => setShowPassword((value) => !value)}
-                              edge="end"
-                            >
-                              {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                            </IconButton>
-                          </InputAdornment>
-                        ),
-                      }}
-                      sx={{ mb: 2 }}
-                    />
-
-                    <div className="flex items-center justify-end mb-2">
-                      <Button
-                        variant="text"
-                        onClick={() => onNavigate?.('/forgot-password')}
-                        disabled={!supabaseConfigured}
-                        sx={{ textTransform: 'none', color: '#1E3A5F', p: 0 }}
-                      >
-                        Forgot password?
-                      </Button>
-                    </div>
-
-                    <div className="flex gap-2 mb-2">
+                    >
+                      <TextField
+                        fullWidth
+                        label="Email address"
+                        type="email"
+                        autoComplete="username"
+                        value={email}
+                        onChange={(event) => {
+                          setEmail(event.target.value);
+                          if (formError) setFormError('');
+                        }}
+                        sx={{ mb: 2 }}
+                      />
+                      <TextField
+                        fullWidth
+                        label="Password"
+                        type={showPassword ? 'text' : 'password'}
+                        autoComplete="current-password"
+                        value={password}
+                        onChange={(event) => {
+                          setPassword(event.target.value);
+                          if (formError) setFormError('');
+                        }}
+                        InputProps={{
+                          endAdornment: (
+                            <InputAdornment position="end">
+                              <IconButton
+                                aria-label="Toggle password visibility"
+                                onClick={() => setShowPassword((value) => !value)}
+                                edge="end"
+                              >
+                                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                              </IconButton>
+                            </InputAdornment>
+                          ),
+                        }}
+                        sx={{ mb: 2 }}
+                      />
                       <Button
                         fullWidth
+                        type="submit"
                         variant="contained"
-                        onClick={() => changeMode(false)}
-                        sx={{ textTransform: 'none', borderRadius: '8px', minHeight: 40 }}
+                        disabled={loading || !supabaseConfigured || !email || !password}
+                        startIcon={loading ? <CircularProgress size={18} color="inherit" /> : undefined}
+                        sx={{
+                          textTransform: 'none',
+                          borderRadius: '8px',
+                          minHeight: 52,
+                          bgcolor: '#1E3A5F',
+                          color: '#fff',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          transition: 'background-color 200ms',
+                          '&:hover': { bgcolor: '#2A4F7A' },
+                          '&.Mui-focusVisible': { outline: '3px solid #90CDF4', outlineOffset: 2 },
+                          '&.Mui-disabled': { bgcolor: '#1E3A5F', color: '#fff', opacity: 0.7 },
+                        }}
                       >
-                        Sign in
+                        {loading ? 'Signing in…' : 'Sign In'}
                       </Button>
                       <Button
                         fullWidth
-                        variant="outlined"
+                        variant="text"
                         onClick={() => changeMode(true)}
-                        sx={{ textTransform: 'none', borderRadius: '8px', minHeight: 40 }}
+                        sx={{ mt: 1, textTransform: 'none', borderRadius: '8px', minHeight: 40, color: '#1E3A5F' }}
                       >
                         Register
                       </Button>
-                    </div>
-
-                    <Button
-                      fullWidth
-                      variant="contained"
-                      color="primary"
-                      startIcon={<Mail className="w-4 h-4" />}
-                      onClick={handleSubmit}
-                      disabled={loading || !supabaseConfigured || !email || !password}
-                      sx={{ textTransform: 'none', borderRadius: '8px', minHeight: 48, bgcolor: '#1E3A5F' }}
-                    >
-                      Sign in with email
-                    </Button>
-                    {onDemoSignIn && (
-                      <Button
-                        fullWidth
-                        variant="outlined"
-                        onClick={handleDemoSubmit}
-                        disabled={loading || !email || !password}
-                        sx={{ textTransform: 'none', borderRadius: '8px', minHeight: 48 }}
-                      >
-                        Sign in to demo account
-                      </Button>
-                    )}
+                      <div className="flex items-center justify-end mt-2">
+                        <Button
+                          variant="text"
+                          onClick={() => onNavigate?.('/forgot-password')}
+                          disabled={!supabaseConfigured}
+                          sx={{ textTransform: 'none', color: '#1E3A5F', p: 0 }}
+                        >
+                          Forgot password?
+                        </Button>
+                      </div>
+                    </form>
                   </>
                 )}
 
