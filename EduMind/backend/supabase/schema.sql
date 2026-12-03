@@ -126,7 +126,7 @@ create table if not exists public.approval_records (
   )
 );
 
--- Activity Bank and PPT Bank resources; a null owner denotes an authenticated shared resource.
+-- Activity Bank resources; a null owner denotes an authenticated shared resource.
 create table if not exists public.resources (
   id uuid primary key default gen_random_uuid(),
   owner_id uuid references public.profiles(id) on delete cascade,

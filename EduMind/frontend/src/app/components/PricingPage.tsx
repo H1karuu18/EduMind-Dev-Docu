@@ -39,7 +39,7 @@ const ENTERPRISE_FEATURES = [
   'Executive Director approval workflows',
   'Real-time compliance monitoring',
   'Cross-section delivery alignment monitor',
-  'Shared activity bank and PPT bank',
+  'Shared activity bank',
   'Admin panel with full RBAC',
   'Custom institutional taxonomy',
   'Institution-level analytics dashboard',

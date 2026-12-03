@@ -18,7 +18,10 @@ import CurriculumRoadmap from "./components/CurriculumRoadmap";
 import AIKnowledgeSession from "./components/AIKnowledgeSession";
 import CommitLog from "./components/CommitLog";
 import CollaborationsPage from "./components/CollaborationsPage";
-import Sidebar from "./components/Sidebar";
+import TopNavigation from "./components/TopNavigation";
+import HelpButton from "./components/HelpButton";
+import PageFooter from "./components/PageFooter";
+import SyllabiTabs from "./components/SyllabiTabs";
 import EnterpriseFacultyDashboard from "./components/EnterpriseFacultyDashboard";
 import SyllabusSubmission from "./components/SyllabusSubmission";
 import PeerReviewScreen from "./components/PeerReviewScreen";
@@ -39,9 +42,23 @@ const localDemoEnabled =
   import.meta.env.DEV &&
   import.meta.env.VITE_ENABLE_DEMO_LOGIN === "true";
 
+const SYLLABUS_PAGE_ROUTES: Record<string, string> = {
+  "my-syllabi": "/syllabi",
+  "submit-syllabus": "/syllabi/new",
+  "lesson-plans": "/syllabi/lesson-plans",
+  "activity-bank": "/syllabi/activity-bank",
+  "ai-session": "/syllabi/ai-sessions",
+  collaboration: "/syllabi/collaboration",
+};
+
+const SYLLABUS_ROUTE_PAGES: Record<string, string> = Object.fromEntries(
+  Object.entries(SYLLABUS_PAGE_ROUTES).map(([page, route]) => [route, page]),
+);
+
 interface UserProfile {
   auth_user_id: string;
   full_name: string;
+  username?: string;
   role: "Educator" | "Collaborator" | "Reviewer" | "Admin";
 }
 
@@ -53,6 +70,10 @@ function getErrorMessage(error: unknown): string {
 
 function isValidEmail(email: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+}
+
+function isValidUsername(username: string) {
+  return /^[A-Za-z0-9._]{3,20}$/.test(username);
 }
 
 function isStrongPassword(password: string) {
@@ -78,15 +99,54 @@ function AppShell() {
   const [authError, setAuthError] = useState("");
   const [authMessage, setAuthMessage] = useState("");
   const [individualPlan] = useState<IndividualPlan>("free");
-  const [currentPage, setCurrentPage] = useState("dashboard");
+  const [currentPage, setCurrentPage] = useState(
+    () => SYLLABUS_ROUTE_PAGES[location.pathname] ?? "dashboard",
+  );
   const currentUserId = useRef<string | null>(null);
+  // Keep the latest router values in refs so the auth subscription is created
+  // once instead of being torn down and re-run on every navigation.
+  const pathnameRef = useRef(location.pathname);
+  const navigateRef = useRef(navigate);
+  pathnameRef.current = location.pathname;
+  navigateRef.current = navigate;
+
+  useEffect(() => {
+    const routePage = SYLLABUS_ROUTE_PAGES[location.pathname];
+    if (routePage) {
+      setCurrentPage(routePage);
+    } else if (location.pathname === "/dashboard") {
+      const state = location.state as { page?: string } | null;
+      setCurrentPage(state?.page ?? "dashboard");
+    }
+  }, [location.pathname, location.state]);
+
+  const navigateToPage = (page: string) => {
+    const destinationPage =
+      page === "my-syllabi"
+        ? "submit-syllabus"
+        : page === "collaborations"
+          ? "collaboration"
+          : page;
+    setCurrentPage(destinationPage);
+    const route = SYLLABUS_PAGE_ROUTES[destinationPage];
+    if (route) {
+      navigate(route);
+    } else {
+      navigate("/dashboard", { state: { page: destinationPage } });
+    }
+  };
 
   const isAuthenticated = Boolean(session || demoProfile);
   const intendedDestination =
     (location.state as { from?: string } | null)?.from ?? "/dashboard";
 
+  const clearAuthMessages = () => {
+    setAuthError("");
+    setAuthMessage("");
+  };
+
   useEffect(() => {
-    if (localDemoEnabled || !hasSupabaseConfig()) {
+    if (!hasSupabaseConfig()) {
       setSession(null);
       setProfile(null);
       setDemoProfile(null);
@@ -110,7 +170,22 @@ function AppShell() {
           .eq("auth_user_id", user.id)
           .maybeSingle();
         if (lookupError) throw lookupError;
-        if (existing) return existing as UserProfile;
+        const username =
+          typeof user.user_metadata?.username === "string"
+            ? user.user_metadata.username.trim()
+            : "";
+        if (existing) {
+          const existingProfile = existing as UserProfile;
+          return {
+            ...existingProfile,
+            full_name:
+              existingProfile.full_name.trim() ||
+              username ||
+              user.email?.split("@")[0] ||
+              "Educator",
+            ...(username ? { username } : {}),
+          };
+        }
         if (!user.email) {
           throw new Error(
             "The OAuth provider did not return an email address. Enable email access for this provider.",
@@ -124,7 +199,7 @@ function AppShell() {
         const fullName =
           typeof metadataName === "string" && metadataName.trim()
             ? metadataName.trim()
-            : user.email?.split("@")[0] || "Educator";
+            : username || user.email?.split("@")[0] || "Educator";
         const avatarMetadata =
           user.user_metadata?.avatar_url || user.user_metadata?.picture || null;
         const avatarUrl = typeof avatarMetadata === "string" ? avatarMetadata : null;
@@ -148,7 +223,10 @@ function AppShell() {
           .eq("auth_user_id", user.id)
           .single();
         if (createdError) throw createdError;
-        return created as UserProfile;
+        return {
+          ...(created as UserProfile),
+          ...(username ? { username } : {}),
+        };
       })().catch((error: unknown) => {
         profileLoads.delete(user.id);
         throw error;
@@ -183,8 +261,8 @@ function AppShell() {
             setProfile(nextProfile);
             setCurrentPage("dashboard");
             setLoading(false);
-            if (location.pathname === "/login" || location.pathname === "/signup") {
-              navigate("/dashboard", { replace: true });
+            if (pathnameRef.current === "/login" || pathnameRef.current === "/signup") {
+              navigateRef.current("/dashboard", { replace: true });
             }
           })
           .catch((error: unknown) => {
@@ -222,7 +300,7 @@ function AppShell() {
       mounted = false;
       unsubscribe();
     };
-  }, [location.pathname, navigate]);
+  }, []);
 
   const handleSignIn = async (provider: "google" | "azure") => {
     if (!hasSupabaseConfig()) {
@@ -290,11 +368,28 @@ function AppShell() {
     }
   };
 
-  const handleEmailSignUp = async (email: string, password: string) => {
+  const handleEmailSignUp = async (
+    fullName: string,
+    username: string,
+    email: string,
+    password: string,
+  ) => {
     if (!hasSupabaseConfig()) {
       setAuthError(
         "Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY to continue.",
       );
+      setAuthLoading(false);
+      return;
+    }
+
+    if (!fullName.trim()) {
+      setAuthError("Please enter your full name.");
+      setAuthLoading(false);
+      return;
+    }
+
+    if (!isValidUsername(username)) {
+      setAuthError("Use a username with 3–20 letters, numbers, periods, or underscores.");
       setAuthLoading(false);
       return;
     }
@@ -321,6 +416,7 @@ function AppShell() {
         email: email.trim(),
         password,
         options: {
+          data: { full_name: fullName.trim(), username },
           emailRedirectTo: `${window.location.origin}/login`,
         },
       });
@@ -472,6 +568,7 @@ function AppShell() {
           loading={authLoading}
           onPasswordSignIn={handlePasswordSignIn}
           onRegister={handleEmailSignUp}
+          onClearMessages={clearAuthMessages}
           supabaseConfigured={hasSupabaseConfig()}
           localDemoMode={localDemoEnabled}
           onNavigate={navigate}
@@ -536,7 +633,6 @@ function AppShell() {
         case "ai-session":
           return <AIKnowledgeSession />;
         case "activity-bank":
-        case "ppt-bank":
           return <ActivityBank />;
         case "version-history":
           return <VersionHistory />;
@@ -546,20 +642,27 @@ function AppShell() {
         case "collaboration":
           return <CollaborationsPage />;
         default:
-          return <EnterpriseFacultyDashboard userName={userName} onNavigate={setCurrentPage} />;
+          return <EnterpriseFacultyDashboard userName={userName} onNavigate={navigateToPage} />;
       }
     };
 
     return (
-      <div className="size-full flex">
-        <Sidebar
+      <div className="min-h-screen bg-[#F8F9FA]">
+        <TopNavigation
           currentPage={currentPage}
-          onNavigate={setCurrentPage}
+          onNavigate={navigateToPage}
           userRole={enterpriseRole}
           userName={userName}
           onLogout={handleLogout}
         />
-        <div className="flex-1 overflow-hidden">{renderEnterprisePage()}</div>
+        <main className="min-h-screen pt-16 pb-10">
+          {enterpriseRole === "faculty" && SYLLABUS_PAGE_ROUTES[currentPage] && (
+            <SyllabiTabs currentPage={currentPage} onNavigate={navigateToPage} />
+          )}
+          {renderEnterprisePage()}
+        </main>
+        <HelpButton />
+        <PageFooter />
       </div>
     );
   };
@@ -582,6 +685,7 @@ function AppShell() {
               loading={authLoading}
               onPasswordSignIn={handlePasswordSignIn}
               onRegister={handleEmailSignUp}
+              onClearMessages={clearAuthMessages}
               supabaseConfigured={hasSupabaseConfig()}
               localDemoMode={localDemoEnabled}
               initialMode="login"
@@ -605,6 +709,7 @@ function AppShell() {
               loading={authLoading}
               onPasswordSignIn={handlePasswordSignIn}
               onRegister={handleEmailSignUp}
+              onClearMessages={clearAuthMessages}
               supabaseConfigured={hasSupabaseConfig()}
               localDemoMode={localDemoEnabled}
               initialMode="register"
@@ -655,6 +760,18 @@ function AppShell() {
           )
         }
       />
+      <Route
+        path="/syllabi/*"
+        element={
+          isAuthenticated ? (
+            renderAuthenticatedApp()
+          ) : (
+            <Navigate to="/login" replace state={{ from: location.pathname }} />
+          )
+        }
+      />
+      <Route path="/lesson-plans" element={<Navigate to="/syllabi/lesson-plans" replace />} />
+      <Route path="/activity-bank" element={<Navigate to="/syllabi/activity-bank" replace />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
