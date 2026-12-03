@@ -16,7 +16,8 @@ interface PublicLoginProps {
   onDemoSignIn?: (email: string, password: string) => void;
   onSignOut?: () => void;
   onPasswordSignIn?: (email: string, password: string) => void;
-  onRegister?: (email: string, password: string) => void;
+  onRegister?: (fullName: string, username: string, email: string, password: string) => void;
+  onClearMessages?: () => void;
   onNavigate?: (path: string) => void;
   initialMode?: 'login' | 'register';
   supabaseConfigured?: boolean;
@@ -34,12 +35,20 @@ function isStrongPassword(value: string) {
   return value.length >= 8 && /[A-Z]/.test(value) && /[a-z]/.test(value) && /\d/.test(value);
 }
 
+function getUsernameError(value: string) {
+  if (!value) return 'Username is required.';
+  return /^[A-Za-z0-9._]{3,20}$/.test(value)
+    ? ''
+    : 'Use 3–20 letters, numbers, periods, or underscores.';
+}
+
 export default function PublicLogin({
   onSignIn,
   onDemoSignIn,
   onSignOut,
   onPasswordSignIn,
   onRegister,
+  onClearMessages,
   onNavigate,
   initialMode = 'login',
   supabaseConfigured = true,
@@ -48,19 +57,31 @@ export default function PublicLogin({
   message,
   loading,
 }: PublicLoginProps) {
+  const [fullName, setFullName] = useState('');
+  const [username, setUsername] = useState('');
+  const [usernameError, setUsernameError] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [isRegisterMode, setIsRegisterMode] = useState(initialMode === 'register');
   const [formError, setFormError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   useEffect(() => {
     setIsRegisterMode(initialMode === 'register');
   }, [initialMode]);
 
   const handleSubmit = () => {
+    if (isRegisterMode && !fullName.trim()) {
+      setFormError('Please enter your full name.');
+      return;
+    }
+    if (isRegisterMode) {
+      const validationError = getUsernameError(username);
+      setUsernameError(validationError);
+      if (validationError) return;
+    }
+
     const trimmedEmail = email.trim();
     if (!trimmedEmail) {
       setFormError('Please enter your email address.');
@@ -72,11 +93,6 @@ export default function PublicLogin({
     }
     if (!password) {
       setFormError('Please enter your password.');
-      return;
-    }
-
-    if (localDemoMode) {
-      onDemoSignIn?.(trimmedEmail, password);
       return;
     }
 
@@ -94,7 +110,7 @@ export default function PublicLogin({
         return;
       }
       setFormError('');
-      onRegister(trimmedEmail, password);
+      onRegister(fullName.trim(), username, trimmedEmail, password);
       return;
     }
 
@@ -104,6 +120,38 @@ export default function PublicLogin({
     }
     setFormError('');
     onPasswordSignIn(trimmedEmail, password);
+  };
+
+  const changeMode = (register: boolean) => {
+    setIsRegisterMode(register);
+    setFormError('');
+    setUsernameError('');
+    setConfirmPassword('');
+    onClearMessages?.();
+    onNavigate?.(register ? '/signup' : '/login');
+  };
+
+  const handleDemoSubmit = () => {
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail) {
+      setFormError('Please enter your email address.');
+      return;
+    }
+    if (!isValidEmail(trimmedEmail)) {
+      setFormError('Please enter a valid email address.');
+      return;
+    }
+    if (!password) {
+      setFormError('Please enter your password.');
+      return;
+    }
+    if (!onDemoSignIn) {
+      setFormError('Demo sign-in is not available right now.');
+      return;
+    }
+
+    setFormError('');
+    onDemoSignIn(trimmedEmail, password);
   };
 
   return (
@@ -123,13 +171,13 @@ export default function PublicLogin({
             <Typography variant="h5" sx={{ fontWeight: 700, mb: 0.5, textAlign: 'center' }}>
               {isRegisterMode ? 'Create your account' : 'Welcome back'}
             </Typography>
-            <Typography variant="body2" sx={{ color: '#718096', textAlign: 'center', mb: 3 }}>
-              {isRegisterMode
-                ? 'Set up your EduMind workspace and start organizing your course materials.'
-                : 'Sign in securely with your Google, Microsoft, or email account.'}
-            </Typography>
+            {!isRegisterMode && (
+              <Typography variant="body2" sx={{ color: '#718096', textAlign: 'center', mb: 3 }}>
+                Sign in securely with your Google, Microsoft, or email account.
+              </Typography>
+            )}
 
-            {!localDemoMode && !supabaseConfigured && (
+            {!supabaseConfigured && (
               <Alert severity="error" sx={{ mb: 2, borderRadius: '8px' }}>
                 Supabase is not configured for this build. Set VITE_SUPABASE_URL and
                 VITE_SUPABASE_PUBLISHABLE_KEY in your deployment settings, then redeploy.
@@ -145,7 +193,7 @@ export default function PublicLogin({
                 {message}
               </Alert>
             )}
-            {onSignOut && (
+            {!isRegisterMode && onSignOut && (
               <Button
                 fullWidth
                 variant="text"
@@ -156,52 +204,182 @@ export default function PublicLogin({
               </Button>
             )}
 
-            {!localDemoMode && (
-              <div className="space-y-2">
-                <Button
-                  fullWidth
-                  variant="outlined"
-                  startIcon={<Chrome className="w-4 h-4" />}
-                  onClick={() => onSignIn('google')}
-                  disabled={loading || !supabaseConfigured}
-                  sx={{ textTransform: 'none', borderRadius: '8px', minHeight: 48, color: '#1A202C', borderColor: '#E2E8F0' }}
-                >
-                  Continue with Google
-                </Button>
-                <Button
-                  fullWidth
-                  variant="outlined"
-                  startIcon={<Building2 className="w-4 h-4" />}
-                  onClick={() => onSignIn('azure')}
-                  disabled={loading || !supabaseConfigured}
-                  sx={{ textTransform: 'none', borderRadius: '8px', minHeight: 48, color: '#1A202C', borderColor: '#E2E8F0' }}
-                >
-                  Continue with Microsoft
-                </Button>
-              </div>
-            )}
-
-            {localDemoMode && (
+            {!isRegisterMode && (
               <>
-                <div className="my-5 flex items-center gap-3">
-                  <span className="h-px flex-1 bg-[#E2E8F0]" />
-                  <Typography variant="caption" sx={{ color: '#718096' }}>local demo sign-in</Typography>
-                  <span className="h-px flex-1 bg-[#E2E8F0]" />
+                <div className="space-y-2">
+                  <Button
+                    fullWidth
+                    variant="outlined"
+                    startIcon={<Chrome className="w-4 h-4" />}
+                    onClick={() => onSignIn('google')}
+                    disabled={loading || !supabaseConfigured}
+                    sx={{ textTransform: 'none', borderRadius: '8px', minHeight: 48, color: '#1A202C', borderColor: '#E2E8F0' }}
+                  >
+                    Continue with Google
+                  </Button>
+                  <Button
+                    fullWidth
+                    variant="outlined"
+                    startIcon={<Building2 className="w-4 h-4" />}
+                    onClick={() => onSignIn('azure')}
+                    disabled={loading || !supabaseConfigured}
+                    sx={{ textTransform: 'none', borderRadius: '8px', minHeight: 48, color: '#1A202C', borderColor: '#E2E8F0' }}
+                  >
+                    Continue with Microsoft
+                  </Button>
                 </div>
-                <Alert severity="info" sx={{ mb: 2, borderRadius: '8px' }}>
-                  These presentation-only credentials are local to this development server and do not use Supabase.
-                </Alert>
+
+                {localDemoMode && (
+                  <>
+                    <div className="my-5 flex items-center gap-3">
+                      <span className="h-px flex-1 bg-[#E2E8F0]" />
+                      <Typography variant="caption" sx={{ color: '#718096' }}>local demo sign-in</Typography>
+                      <span className="h-px flex-1 bg-[#E2E8F0]" />
+                    </div>
+                    <Alert severity="info" sx={{ mb: 2, borderRadius: '8px' }}>
+                      These presentation-only credentials are local to this development server and do not use Supabase.
+                    </Alert>
+                  </>
+                )}
+
+                {(onPasswordSignIn || onRegister || onDemoSignIn) && (
+                  <>
+                    <div className="my-5 flex items-center gap-3">
+                      <span className="h-px flex-1 bg-[#E2E8F0]" />
+                      <Typography variant="caption" sx={{ color: '#718096' }}>or</Typography>
+                      <span className="h-px flex-1 bg-[#E2E8F0]" />
+                    </div>
+
+                    <TextField
+                      fullWidth
+                      label="Email address"
+                      type="email"
+                      autoComplete="username"
+                      value={email}
+                      onChange={(event) => {
+                        setEmail(event.target.value);
+                        if (formError) setFormError('');
+                      }}
+                      sx={{ mb: 2 }}
+                    />
+                    <TextField
+                      fullWidth
+                      label="Password"
+                      type={showPassword ? 'text' : 'password'}
+                      autoComplete="current-password"
+                      value={password}
+                      onChange={(event) => {
+                        setPassword(event.target.value);
+                        if (formError) setFormError('');
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' && !loading) handleSubmit();
+                      }}
+                      InputProps={{
+                        endAdornment: (
+                          <InputAdornment position="end">
+                            <IconButton
+                              aria-label="Toggle password visibility"
+                              onClick={() => setShowPassword((value) => !value)}
+                              edge="end"
+                            >
+                              {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                            </IconButton>
+                          </InputAdornment>
+                        ),
+                      }}
+                      sx={{ mb: 2 }}
+                    />
+
+                    <div className="flex items-center justify-end mb-2">
+                      <Button
+                        variant="text"
+                        onClick={() => onNavigate?.('/forgot-password')}
+                        disabled={!supabaseConfigured}
+                        sx={{ textTransform: 'none', color: '#1E3A5F', p: 0 }}
+                      >
+                        Forgot password?
+                      </Button>
+                    </div>
+
+                    <div className="flex gap-2 mb-2">
+                      <Button
+                        fullWidth
+                        variant="contained"
+                        onClick={() => changeMode(false)}
+                        sx={{ textTransform: 'none', borderRadius: '8px', minHeight: 40 }}
+                      >
+                        Sign in
+                      </Button>
+                      <Button
+                        fullWidth
+                        variant="outlined"
+                        onClick={() => changeMode(true)}
+                        sx={{ textTransform: 'none', borderRadius: '8px', minHeight: 40 }}
+                      >
+                        Register
+                      </Button>
+                    </div>
+
+                    <Button
+                      fullWidth
+                      variant="contained"
+                      color="primary"
+                      startIcon={<Mail className="w-4 h-4" />}
+                      onClick={handleSubmit}
+                      disabled={loading || !supabaseConfigured || !email || !password}
+                      sx={{ textTransform: 'none', borderRadius: '8px', minHeight: 48, bgcolor: '#1E3A5F' }}
+                    >
+                      Sign in with email
+                    </Button>
+                    {onDemoSignIn && (
+                      <Button
+                        fullWidth
+                        variant="outlined"
+                        onClick={handleDemoSubmit}
+                        disabled={loading || !email || !password}
+                        sx={{ textTransform: 'none', borderRadius: '8px', minHeight: 48 }}
+                      >
+                        Sign in to demo account
+                      </Button>
+                    )}
+                  </>
+                )}
+
+                <Typography variant="caption" sx={{ display: 'block', textAlign: 'center', color: '#718096', mt: 3, lineHeight: 1.5 }}>
+                  Your first successful sign-in creates an Educator profile. Use Google, Microsoft, or email password registration to continue.
+                </Typography>
               </>
             )}
 
-            {(localDemoMode || onPasswordSignIn || onRegister) && (
+            {isRegisterMode && (
               <>
-                <div className="my-5 flex items-center gap-3">
-                  <span className="h-px flex-1 bg-[#E2E8F0]" />
-                  <Typography variant="caption" sx={{ color: '#718096' }}>or</Typography>
-                  <span className="h-px flex-1 bg-[#E2E8F0]" />
-                </div>
-
+                <TextField
+                  fullWidth
+                  label="Username"
+                  autoComplete="username"
+                  value={username}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setUsername(value);
+                    setUsernameError(value ? getUsernameError(value) : '');
+                    if (formError) setFormError('');
+                  }}
+                  error={Boolean(usernameError)}
+                  helperText={usernameError}
+                  sx={{ mb: 2 }}
+                />
+                <TextField
+                  fullWidth
+                  label="Full name"
+                  autoComplete="name"
+                  value={fullName}
+                  onChange={(event) => {
+                    setFullName(event.target.value);
+                    if (formError) setFormError('');
+                  }}
+                  sx={{ mb: 2 }}
+                />
                 <TextField
                   fullWidth
                   label="Email address"
@@ -217,8 +395,8 @@ export default function PublicLogin({
                 <TextField
                   fullWidth
                   label="Password"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete={isRegisterMode ? 'new-password' : 'current-password'}
+                  type="password"
+                  autoComplete="new-password"
                   value={password}
                   onChange={(event) => {
                     setPassword(event.target.value);
@@ -227,110 +405,45 @@ export default function PublicLogin({
                   onKeyDown={(event) => {
                     if (event.key === 'Enter' && !loading) handleSubmit();
                   }}
-                  InputProps={{
-                    endAdornment: (
-                      <InputAdornment position="end">
-                        <IconButton
-                          aria-label="Toggle password visibility"
-                          onClick={() => setShowPassword((value) => !value)}
-                          edge="end"
-                        >
-                          {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                        </IconButton>
-                      </InputAdornment>
-                    ),
+                  sx={{ mb: 2 }}
+                />
+                <TextField
+                  fullWidth
+                  label="Confirm password"
+                  type="password"
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(event) => {
+                    setConfirmPassword(event.target.value);
+                    if (formError) setFormError('');
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' && !loading) handleSubmit();
                   }}
                   sx={{ mb: 2 }}
                 />
-                {!localDemoMode && isRegisterMode && (
-                  <TextField
-                    fullWidth
-                    label="Confirm password"
-                    type={showConfirmPassword ? 'text' : 'password'}
-                    autoComplete="new-password"
-                    value={confirmPassword}
-                    onChange={(event) => {
-                      setConfirmPassword(event.target.value);
-                      if (formError) setFormError('');
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter' && !loading) handleSubmit();
-                    }}
-                    InputProps={{
-                      endAdornment: (
-                        <InputAdornment position="end">
-                          <IconButton
-                            aria-label="Toggle confirm password visibility"
-                            onClick={() => setShowConfirmPassword((value) => !value)}
-                            edge="end"
-                          >
-                            {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                          </IconButton>
-                        </InputAdornment>
-                      ),
-                    }}
-                    sx={{ mb: 2 }}
-                  />
-                )}
-
-                {!localDemoMode && (
-                  <div className="flex items-center justify-end mb-2">
-                    <Button
-                      variant="text"
-                      onClick={() => onNavigate?.('/forgot-password')}
-                      sx={{ textTransform: 'none', color: '#1E3A5F', p: 0 }}
-                    >
-                      Forgot password?
-                    </Button>
-                  </div>
-                )}
-
-                {!localDemoMode && (
-                  <div className="flex gap-2 mb-2">
-                    <Button
-                      fullWidth
-                      variant={!isRegisterMode ? 'contained' : 'outlined'}
-                      onClick={() => {
-                        setIsRegisterMode(false);
-                        setFormError('');
-                        onNavigate?.('/login');
-                      }}
-                      sx={{ textTransform: 'none', borderRadius: '8px', minHeight: 40 }}
-                    >
-                      Sign in
-                    </Button>
-                    <Button
-                      fullWidth
-                      variant={isRegisterMode ? 'contained' : 'outlined'}
-                      onClick={() => {
-                        setIsRegisterMode(true);
-                        setFormError('');
-                        onNavigate?.('/signup');
-                      }}
-                      sx={{ textTransform: 'none', borderRadius: '8px', minHeight: 40 }}
-                    >
-                      Register
-                    </Button>
-                  </div>
-                )}
-
                 <Button
                   fullWidth
                   variant="contained"
                   color="primary"
-                  startIcon={<Mail className="w-4 h-4" />}
                   onClick={handleSubmit}
-                  disabled={loading || (!localDemoMode && !supabaseConfigured) || !email || !password || (!localDemoMode && isRegisterMode && !confirmPassword)}
+                  disabled={loading || !supabaseConfigured || !fullName.trim() || !username || Boolean(usernameError) || !email || !password || !confirmPassword}
                   sx={{ textTransform: 'none', borderRadius: '8px', minHeight: 48, bgcolor: '#1E3A5F' }}
                 >
-                  {localDemoMode ? 'Sign in to demo account' : isRegisterMode ? 'Create account with email' : 'Sign in with email'}
+                  Create Account
                 </Button>
+                <Typography variant="caption" sx={{ display: 'block', textAlign: 'center', mt: 2 }}>
+                  Already have an account?{' '}
+                  <button
+                    type="button"
+                    onClick={() => changeMode(false)}
+                    className="font-medium text-[#1E3A5F] underline"
+                  >
+                    Sign in
+                  </button>
+                </Typography>
               </>
             )}
-
-            <Typography variant="caption" sx={{ display: 'block', textAlign: 'center', color: '#718096', mt: 3, lineHeight: 1.5 }}>
-              Your first successful sign-in creates an Educator profile. Use Google, Microsoft, or email password registration to continue.
-            </Typography>
           </div>
         </div>
       </div>
