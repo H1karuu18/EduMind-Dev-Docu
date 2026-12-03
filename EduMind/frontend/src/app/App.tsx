@@ -44,6 +44,7 @@ const localDemoEnabled =
 interface UserProfile {
   auth_user_id: string;
   full_name: string;
+  username?: string;
   role: "Educator" | "Collaborator" | "Reviewer" | "Admin";
 }
 
@@ -55,6 +56,10 @@ function getErrorMessage(error: unknown): string {
 
 function isValidEmail(email: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+}
+
+function isValidUsername(username: string) {
+  return /^[A-Za-z0-9._]{3,20}$/.test(username);
 }
 
 function isStrongPassword(password: string) {
@@ -93,8 +98,13 @@ function AppShell() {
   const intendedDestination =
     (location.state as { from?: string } | null)?.from ?? "/dashboard";
 
+  const clearAuthMessages = () => {
+    setAuthError("");
+    setAuthMessage("");
+  };
+
   useEffect(() => {
-    if (localDemoEnabled || !hasSupabaseConfig()) {
+    if (!hasSupabaseConfig()) {
       setSession(null);
       setProfile(null);
       setDemoProfile(null);
@@ -118,7 +128,22 @@ function AppShell() {
           .eq("auth_user_id", user.id)
           .maybeSingle();
         if (lookupError) throw lookupError;
-        if (existing) return existing as UserProfile;
+        const username =
+          typeof user.user_metadata?.username === "string"
+            ? user.user_metadata.username.trim()
+            : "";
+        if (existing) {
+          const existingProfile = existing as UserProfile;
+          return {
+            ...existingProfile,
+            full_name:
+              existingProfile.full_name.trim() ||
+              username ||
+              user.email?.split("@")[0] ||
+              "Educator",
+            ...(username ? { username } : {}),
+          };
+        }
         if (!user.email) {
           throw new Error(
             "The OAuth provider did not return an email address. Enable email access for this provider.",
@@ -132,7 +157,7 @@ function AppShell() {
         const fullName =
           typeof metadataName === "string" && metadataName.trim()
             ? metadataName.trim()
-            : user.email?.split("@")[0] || "Educator";
+            : username || user.email?.split("@")[0] || "Educator";
         const avatarMetadata =
           user.user_metadata?.avatar_url || user.user_metadata?.picture || null;
         const avatarUrl = typeof avatarMetadata === "string" ? avatarMetadata : null;
@@ -156,7 +181,10 @@ function AppShell() {
           .eq("auth_user_id", user.id)
           .single();
         if (createdError) throw createdError;
-        return created as UserProfile;
+        return {
+          ...(created as UserProfile),
+          ...(username ? { username } : {}),
+        };
       })().catch((error: unknown) => {
         profileLoads.delete(user.id);
         throw error;
@@ -298,11 +326,28 @@ function AppShell() {
     }
   };
 
-  const handleEmailSignUp = async (email: string, password: string) => {
+  const handleEmailSignUp = async (
+    fullName: string,
+    username: string,
+    email: string,
+    password: string,
+  ) => {
     if (!hasSupabaseConfig()) {
       setAuthError(
         "Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY to continue.",
       );
+      setAuthLoading(false);
+      return;
+    }
+
+    if (!fullName.trim()) {
+      setAuthError("Please enter your full name.");
+      setAuthLoading(false);
+      return;
+    }
+
+    if (!isValidUsername(username)) {
+      setAuthError("Use a username with 3–20 letters, numbers, periods, or underscores.");
       setAuthLoading(false);
       return;
     }
@@ -329,6 +374,7 @@ function AppShell() {
         email: email.trim(),
         password,
         options: {
+          data: { full_name: fullName.trim(), username },
           emailRedirectTo: `${window.location.origin}/login`,
         },
       });
@@ -480,6 +526,7 @@ function AppShell() {
           loading={authLoading}
           onPasswordSignIn={handlePasswordSignIn}
           onRegister={handleEmailSignUp}
+          onClearMessages={clearAuthMessages}
           supabaseConfigured={hasSupabaseConfig()}
           localDemoMode={localDemoEnabled}
           onNavigate={navigate}
@@ -592,6 +639,7 @@ function AppShell() {
               loading={authLoading}
               onPasswordSignIn={handlePasswordSignIn}
               onRegister={handleEmailSignUp}
+              onClearMessages={clearAuthMessages}
               supabaseConfigured={hasSupabaseConfig()}
               localDemoMode={localDemoEnabled}
               initialMode="login"
@@ -615,6 +663,7 @@ function AppShell() {
               loading={authLoading}
               onPasswordSignIn={handlePasswordSignIn}
               onRegister={handleEmailSignUp}
+              onClearMessages={clearAuthMessages}
               supabaseConfigured={hasSupabaseConfig()}
               localDemoMode={localDemoEnabled}
               initialMode="register"
